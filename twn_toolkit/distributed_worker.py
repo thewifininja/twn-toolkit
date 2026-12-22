@@ -30,6 +30,11 @@ from .distributed_jobs import JOB_PROTOCOL_VERSION, DistributedJobStore
 from .distributed_http import prune_dispatch_cache
 from .distributed_dispatch_cache import DISPATCH_CACHE_SWEEP_SECONDS
 from .distributed_payloads import PAYLOAD_CLEANUP_INTERVAL_SECONDS
+from .distributed_progress import (
+    DISTRIBUTED_PROGRESS_FILE,
+    DISTRIBUTED_PROGRESS_INTERVAL,
+    write_distributed_progress,
+)
 from .distributed_polling import InteractivePollGate, RetryBackoff, pause, poll_retry_delay, regular_poll_delay, RETRY_INITIAL_SECONDS
 
 
@@ -104,7 +109,15 @@ def main() -> None:
         job_store = DistributedJobStore(instance) if settings["role"] == "mainframe" else None
         next_payload_cleanup = 0.0
         next_cache_cleanup = 0.0
+        next_progress = 0.0
         while running:
+            now = time.monotonic()
+            if now >= next_progress:
+                next_progress = now + DISTRIBUTED_PROGRESS_INTERVAL
+                try:
+                    write_distributed_progress(instance / DISTRIBUTED_PROGRESS_FILE)
+                except OSError as exc:
+                    print(f"Could not report distributed progress: {type(exc).__name__}", file=sys.stderr, flush=True)
             if job_store is not None and time.monotonic() >= next_payload_cleanup:
                 next_payload_cleanup = time.monotonic() + PAYLOAD_CLEANUP_INTERVAL_SECONDS
                 try:

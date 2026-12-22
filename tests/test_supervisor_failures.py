@@ -108,3 +108,33 @@ def test_heartbeat_write_failure_is_reported_without_ending_recovery(tmp_path, c
     path.mkdir()
     worker._write_heartbeat(path)
     assert "Could not write supervisor heartbeat" in capsys.readouterr().out
+
+
+def test_distributed_control_progress_is_not_remote_peer_status(tmp_path, monkeypatch, capsys):
+    from twn_toolkit.distributed_progress import DISTRIBUTED_PROGRESS_FILE
+
+    (tmp_path / "distributed_settings.json").write_text('{"role": "agent"}')
+    (tmp_path / "twn-distributed.pid").write_text("1234")
+    monitor = tmp_path / DISTRIBUTED_PROGRESS_FILE
+    now = [500.0]
+    monkeypatch.setattr(worker.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(worker, "_pid_running", lambda *_: True)
+    monkeypatch.setattr(worker, "_heartbeat_fresh", lambda *_: True)
+    run = MagicMock()
+    monkeypatch.setattr(worker.subprocess, "run", run)
+    retry = {}
+
+    for pid, stamp in [(4321, 200.0), (1234, 495.0), (1234, 501.0)]:
+        monitor.write_text(json.dumps({"pid": pid, "monotonic": stamp}))
+        worker.supervise_once(tmp_path, tmp_path, retry)
+    assert not capsys.readouterr().out
+
+    monitor.write_text(json.dumps({"pid": 1234, "monotonic": 200.0}))
+    worker.supervise_once(tmp_path, tmp_path, retry)
+    worker.supervise_once(tmp_path, tmp_path, retry)
+    assert capsys.readouterr().out.count("local control loop is not advancing") == 1
+
+    monitor.write_text(json.dumps({"pid": 1234, "monotonic": 499.0}))
+    worker.supervise_once(tmp_path, tmp_path, retry)
+    assert "distributed-progress-warning" not in retry
+    run.assert_not_called()
