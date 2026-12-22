@@ -140,6 +140,8 @@ def _operation_time(value: object) -> str:
 
 def create_app(instance_path: str | None = None) -> Flask:
     app = Flask(__name__, instance_relative_config=True, instance_path=instance_path)
+    # Leave permissions of existing operator-managed instance paths unchanged.
+    Path(app.instance_path).mkdir(mode=0o700, parents=True, exist_ok=True)
     from .multipart_uploads import AccountedUploadRequest
     app.request_class = AccountedUploadRequest
     from .transfer_deadlines import OUTGOING_TRANSFER_LIMITS

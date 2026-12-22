@@ -248,7 +248,7 @@ service_boot_generation() {
 }
 
 write_service_pause_marker() {
-  mkdir -p "$INSTANCE"
+  (umask 077 && mkdir -p "$INSTANCE")
   service_boot_generation > "$SERVICE_PAUSE_FILE"
   chmod 600 "$SERVICE_PAUSE_FILE"
   rm -f "$SERVICE_LAUNCHD_MARKER" \
@@ -1119,7 +1119,7 @@ require_supported_python() {
 
 ensure_requirements() {
   require_supported_python
-  mkdir -p "$INSTANCE"
+  (umask 077 && mkdir -p "$INSTANCE")
   "$PYTHON" "$ROOT/scripts/lock_dependencies.py" --check
   current_hash=$(requirements_hash)
   previous_hash=""
@@ -1320,7 +1320,7 @@ start() {
     exit 1
   fi
 
-  mkdir -p "$INSTANCE"
+  (umask 077 && mkdir -p "$INSTANCE")
   rm -f "$PIDFILE"
   cd "$ROOT"
   set -- "$GUNICORN" \
@@ -1398,7 +1398,7 @@ start() {
 
 stop() {
   if [ "$SERVICE_RUN_MODE" != "1" ] && service_launcher_is_running; then
-    mkdir -p "$INSTANCE"
+    (umask 077 && mkdir -p "$INSTANCE")
     write_service_pause_marker
     rm -f "$SERVICE_RESUME_FILE"
   fi
@@ -1814,7 +1814,7 @@ launchd_run() {
       ;;
   esac
 
-  mkdir -p "$INSTANCE"
+  (umask 077 && mkdir -p "$INSTANCE")
   cd "$ROOT"
   case "$launchd_worker_role" in
     web)
@@ -2014,7 +2014,7 @@ service_run() {
       return 1
     fi
   fi
-  mkdir -p "$INSTANCE"
+  (umask 077 && mkdir -p "$INSTANCE")
   printf "%s\n" "$$" > "$SERVICE_LAUNCHER_PIDFILE"
   chmod 600 "$SERVICE_LAUNCHER_PIDFILE"
   if launchd_direct_job; then

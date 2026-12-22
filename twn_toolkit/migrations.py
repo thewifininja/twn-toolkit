@@ -58,7 +58,7 @@ class MigrationManager:
         return value
 
     def run(self, migrations: list[tuple[int, str, Callable[[Path], None]]]) -> list[int]:
-        self.instance.mkdir(parents=True, exist_ok=True)
+        self.instance.mkdir(mode=0o700, parents=True, exist_ok=True)
         lock_path = self.instance / ".schema-migrations.lock"
         with lock_path.open("a+", encoding="utf-8") as lock_handle:
             os.chmod(lock_path, 0o600)
@@ -80,7 +80,7 @@ class MigrationManager:
             try:
                 callback(self.instance)
                 records.append({"version": version, "description": description, "applied_at": time.time()})
-                self.instance.mkdir(parents=True, exist_ok=True)
+                self.instance.mkdir(mode=0o700, parents=True, exist_ok=True)
                 temporary = self.path.with_suffix(".tmp")
                 temporary.write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
                 os.chmod(temporary, 0o600)
