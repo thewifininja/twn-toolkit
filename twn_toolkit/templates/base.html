@@ -132,6 +132,7 @@
             <a
               class="side-nav-tool-link {{ 'side-nav-parent-link' if parent else '' }} {{ 'active' if tool.id == current_tool_id else '' }}"
               href="{{ url_for(tool.endpoint, **tool.endpoint_values) }}"
+              {% if tool.id == current_tool_id and category_label != "Favorites" %}aria-current="page"{% endif %}
               title="{{ label or tool.label }}"
               data-nav-tool
               data-nav-category="{{ category_label }}"
@@ -181,7 +182,7 @@
               </div>
               {% if selected_execution_agent %}
               <div class="side-nav-panel side-nav-root-panel remote-side-nav" data-nav-root>
-                <a class="side-nav-home {{ 'active' if request.endpoint == 'agent_workspace' else '' }}" href="{{ url_for('agent_workspace', agent_id=selected_execution_agent.id) }}" title="{{ selected_execution_agent.name }} workspace">
+                <a class="side-nav-home {{ 'active' if request.endpoint == 'agent_workspace' else '' }}" href="{{ url_for('agent_workspace', agent_id=selected_execution_agent.id) }}" title="{{ selected_execution_agent.name }} workspace" {% if request.endpoint == "agent_workspace" %}aria-current="page"{% endif %}>
                   <span class="side-nav-icon" aria-hidden="true">⌂</span>
                   <span class="side-nav-label">Dashboard</span>
                 </a>
@@ -196,7 +197,7 @@
                     <div class="side-nav-category-body">
                       <div class="side-nav-category-direct">
                         <div class="side-nav-item text-only direct">
-                          <a class="side-nav-tool-link {{ 'active' if request.endpoint == 'agent_dns_response' else '' }}" href="{{ url_for('agent_dns_response', agent_id=selected_execution_agent.id) }}" title="DNS Lookup" data-nav-tool data-nav-category="Network Tools" data-nav-subgroup="Services &amp; Protocols">
+                          <a class="side-nav-tool-link {{ 'active' if request.endpoint == 'agent_dns_response' else '' }}" href="{{ url_for('agent_dns_response', agent_id=selected_execution_agent.id) }}" title="DNS Lookup" {% if request.endpoint == "agent_dns_response" %}aria-current="page"{% endif %} data-nav-tool data-nav-category="Network Tools" data-nav-subgroup="Services &amp; Protocols">
                             <span class="side-nav-label">DNS Lookup</span>
                           </a>
                         </div>
@@ -208,7 +209,7 @@
               </div>
               {% else %}
               <div class="side-nav-panel side-nav-root-panel" data-nav-root>
-                <a class="side-nav-home {{ 'active' if request.endpoint == 'index' else '' }}" href="{{ url_for('index') }}" title="Dashboard">
+                <a class="side-nav-home {{ 'active' if request.endpoint == 'index' else '' }}" href="{{ url_for('index') }}" title="Dashboard" {% if request.endpoint == "index" %}aria-current="page"{% endif %}>
                   <span class="side-nav-icon" aria-hidden="true">⌂</span>
                   <span class="side-nav-label">Dashboard</span>
                 </a>

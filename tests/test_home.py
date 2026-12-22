@@ -117,6 +117,10 @@ class HomePageTests(unittest.TestCase):
         self.assertIn(b'<header class="topbar with-sidebar">', response.data)
         self.assertIn(b'id="side-nav-search-input"', response.data)
         self.assertLess(
+            response.data.index(b'id="dashboard-tool-search-input"'),
+            response.data.index(b'id="activity-window"'),
+        )
+        self.assertLess(
             response.data.index(b'id="side-nav-search-input"'),
             response.data.index(b'side-nav-home'),
         )
@@ -429,6 +433,7 @@ class HomePageTests(unittest.TestCase):
         self.assertIn('<span class="side-nav-section-accent" aria-hidden="true">◎</span>', page)
         self.assertNotIn('<span class="side-nav-icon" aria-hidden="true">•</span>', page)
         ping_link = page.split('href="/tools/ping"', 1)[1].split("</a>", 1)[0]
+        self.assertIn('aria-current="page"', ping_link)
         self.assertIn(">Ping</span>", ping_link)
         self.assertNotIn("side-nav-icon", ping_link)
 
