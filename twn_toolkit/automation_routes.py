@@ -239,6 +239,14 @@ def register_automation_routes(app: Flask, store: AutomationStore) -> None:
             ]
         except Exception:
             network_interfaces = []
+        capture_choices = []
+        capture_interface_error = ""
+        if page_section in {"actions", "automations"}:
+            try:
+                capture_choices = capture_interfaces()
+            except OSError:
+                app.logger.warning("Could not enumerate capture interfaces.")
+                capture_interface_error = "Capture interfaces are unavailable on this host."
         body = render_template(
             "automations/index.html",
             automations=automations,
@@ -267,7 +275,8 @@ def register_automation_routes(app: Flask, store: AutomationStore) -> None:
                 store.instance_path
             ).resolved_timezone(),
             datastore_folders=LocalDatastore(store.instance_path).folders(),
-            capture_interfaces=capture_interfaces(),
+            capture_interfaces=capture_choices,
+            capture_interface_error=capture_interface_error,
             network_interfaces=network_interfaces,
             ssh_commandlets=_ssh_automation_shortcuts(store.instance_path),
             ssh_target_limit=SSH_TARGET_LIMIT,

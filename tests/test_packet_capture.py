@@ -40,6 +40,14 @@ VALID_CONFIG = {
 
 
 class PacketCaptureTests(unittest.TestCase):
+    def test_runtime_validation_fails_closed_when_interface_probe_is_denied(self):
+        with (
+            patch("twn_toolkit.packet_capture.capture_capability", return_value={"available": True}),
+            patch("twn_toolkit.packet_capture.capture_interfaces", side_effect=PermissionError),
+        ):
+            with self.assertRaisesRegex(ToolInputError, "Capture interfaces are unavailable"):
+                validate_capture_config(VALID_CONFIG)
+
     def capability_patches(self):
         return (
             patch(

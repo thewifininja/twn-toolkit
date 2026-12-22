@@ -138,7 +138,10 @@ def validate_capture_config(
         capability = capture_capability()
         if not capability["available"]:
             raise ToolInputError(capability["detail"])
-        known_interfaces = {item["name"] for item in capture_interfaces()}
+        try:
+            known_interfaces = {item["name"] for item in capture_interfaces()}
+        except OSError as exc:
+            raise ToolInputError("Capture interfaces are unavailable on this host.") from exc
         if interface not in known_interfaces:
             raise ToolInputError("Select an available capture interface.")
     capture_filter = str(config.get("capture_filter", "")).strip()
