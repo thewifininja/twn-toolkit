@@ -92,6 +92,14 @@ source and completed copy. It then copies the matching managed application code
 and writes an integrity manifest for the pair. A malformed source or snapshot
 aborts before application files change and restarts the untouched installation.
 
+Separately, startup application migrations require an intact migration ledger
+and verified SQLite snapshots before a migration callback runs. If the ledger
+is unreadable or invalid, or a consistent snapshot cannot be created, startup
+stops rather than guessing which migrations ran or copying a live database
+without its WAL. A failed migration restores only after checking the saved
+databases. These startup snapshots are not matched code/data recovery points;
+use the normal service recovery procedure for an installation rollback.
+
 Recovery points live under owner-only `.twn-upgrades/backups/` outside
 `instance/`, avoiding recursive backups. The five newest valid points are
 retained. They contain credentials, private keys, operational files, databases,
