@@ -239,14 +239,15 @@ unconfirmed outcome before rerunning commands.
 
 ## Start a troubleshooting case
 
-1. Open **Investigations** and enter a concise title plus the situation already
-   known.
-2. Select **Open case**. A recording banner remains visible as you move
-   through the toolkit.
+1. Select **Start a case** on the dashboard (or open **Investigations**) and
+   enter a concise title plus the situation already known.
+2. Select **Open case**. The journal provides a **Run a tool** search, and a
+   recording banner follows you on tool pages.
 3. Use **Add note** in the recording banner for quick context, or open the
    journal for the complete case workspace. The owner can add collaborators so
    multiple operators can contribute to the same open case.
-4. Run finite diagnostics or start a supported long-running Ping, SNMP
+4. Find a tool from the journal using common terms and Enter, or use the
+   sidebar. Run finite diagnostics or start a supported long-running Ping, SNMP
    bandwidth, packet-capture, iPerf3, or Remote Terminal session. The toolkit
    records structured results or lifecycle boundaries plus bounded evidence.
    Use **Pause recording** when new tool runs should not attach automatically;

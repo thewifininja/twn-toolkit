@@ -841,6 +841,37 @@ class InvestigationRouteTests(unittest.TestCase):
                 f"/investigations/{investigation_id}",
             )
 
+    def test_dashboard_case_launch_and_active_journal_tool_search(self) -> None:
+        with tempfile.TemporaryDirectory() as instance:
+            app = create_app(instance)
+            app.testing = True
+            client = app.test_client()
+            self.assertIn(b'href="/investigations?new=1"', client.get("/").data)
+            # A closed historical case must not hide the new case form.
+            client.post("/investigations", data={"title": "Earlier case"})
+            store = InvestigationStore(instance)
+            earlier = store.active_for_user("test-user")
+            earlier_url = f"/investigations/{earlier['id']}"
+            client.post(earlier_url + "/state", data={"state": "completed"})
+            self.assertIn(
+                b'class="panel investigation-create-panel" open',
+                client.get("/investigations?new=1").data,
+            )
+            client.post("/investigations", data={"title": "Current case"})
+            active = store.active_for_user("test-user")
+            active_url = f"/investigations/{active['id']}"
+            self.assertNotIn(b'href="/investigations?new=1"', client.get("/").data)
+            page = client.get(active_url).data
+            self.assertIn(b'aria-label="Find a tool for this case"', page)
+            self.assertEqual(page.count(b'id="dashboard-tool-search-input"'), 1)
+            self.assertNotIn(b'class="active-investigation-banner', page)
+            self.assertIn(b'class="active-investigation-banner', client.get(active_url + "/evidence").data)
+            self.assertNotIn(b'case-tool-launch-title', client.get(earlier_url).data)
+            self.assertNotIn(b'case-tool-launch-title', client.get(active_url + "/evidence").data)
+            client.post(active_url + "/state", data={"state": "paused"})
+            self.assertNotIn(b'case-tool-launch-title', client.get(active_url).data)
+            self.assertNotIn(b'href="/investigations?new=1"', client.get("/").data)
+
     def test_one_off_snmp_is_case_evidence_without_credentials(self) -> None:
         with tempfile.TemporaryDirectory() as instance:
             app = create_app(instance)
@@ -1438,6 +1469,10 @@ class InvestigationRouteTests(unittest.TestCase):
             self.assertIsNotNone(investigation)
             investigation_url = f"/investigations/{investigation['id']}"
             self.assertEqual(client.get(investigation_url).status_code, 200)
+            # Case launch search derives its choices from the permission-filtered sidebar.
+            alice_page = client.get(investigation_url).data
+            self.assertIn(b'aria-label="Find a tool for this case"', alice_page)
+            self.assertNotIn(b'href="/tools/subnet-excluder"', alice_page)
             alice_id = auth.get_user("alice")["id"]
             bob_id = auth.get_user("bob")["id"]
             added = client.post(
@@ -1527,6 +1562,7 @@ class InvestigationRouteTests(unittest.TestCase):
                 "/login",
                 data={"username": "charlie", "password": "yet another long password"},
             )
+            self.assertNotIn(b'href="/investigations?new=1"', client.get("/").data)
             self.assertEqual(client.get("/investigations").status_code, 403)
 
     def test_vertical_slice_records_dns_notes_evidence_and_renders_report(self) -> None:

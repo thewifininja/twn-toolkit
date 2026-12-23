@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import empty_state, section_header, workspace_chrome %}
+{% from "components/ui.html" import empty_state, section_header, workspace_chrome, workspace_tool_search %}
 {% block shell_classes %} investigation-shell{% if active_investigation_tab == 'report' %} investigation-report-shell{% endif %}{% endblock %}
 {% block content %}
 <div class="workspace-page investigation-detail-page">
@@ -16,6 +16,16 @@
     investigation.state_label,
     investigation.event_count ~ (" event" if investigation.event_count == 1 else " events") ~ " · " ~ investigation.artifact_count ~ (" evidence file" if investigation.artifact_count == 1 else " evidence files")
   ) }}
+
+  {% if active_investigation_tab == 'journal' and active_investigation and active_investigation.id == investigation.id and active_investigation.is_recording %}
+    <section class="panel case-tool-launch" aria-labelledby="case-tool-launch-title">
+      <div>
+        <h2 id="case-tool-launch-title">Run a tool</h2>
+        <p>Supported results will be recorded in this case.</p>
+      </div>
+      {{ workspace_tool_search("Find a tool for this case", "Find a tool for this case…") }}
+    </section>
+  {% endif %}
 
   <section class="panel investigation-overview-strip">
     <dl class="investigation-inline-stats">
