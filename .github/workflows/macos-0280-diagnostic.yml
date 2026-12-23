@@ -16,12 +16,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          ref: ea84409855b705c36df51ff84f82d6248bdee79c
+          ref: 0a43b6c34f400acab02349e682c6fda11b67e57f
           persist-credentials: false
 
       - name: Confirm exact candidate and runner
         run: |
-          test "$(git rev-parse HEAD)" = ea84409855b705c36df51ff84f82d6248bdee79c
+          test "$(git rev-parse HEAD)" = 0a43b6c34f400acab02349e682c6fda11b67e57f
           test "$(uname -m)" = x86_64
           sw_vers
           uname -m
@@ -42,4 +42,4 @@ jobs:
         run: python -m compileall -q twn_toolkit tests
 
       - name: Run test suite
-        run: python -m pytest -q --durations=50
+        run: python -m pytest -q -rs --durations=50
