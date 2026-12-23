@@ -1,0 +1,45 @@
+name: macOS 0.28.0 candidate diagnostic
+
+on:
+  push:
+    branches:
+      - codex/ci-macos-0280
+
+permissions:
+  contents: read
+
+jobs:
+  macos-candidate:
+    name: macos-15 arm64 / Python 3.13 / exact 0.28.0 candidate
+    runs-on: macos-15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: ea84409855b705c36df51ff84f82d6248bdee79c
+          persist-credentials: false
+
+      - name: Confirm exact candidate and runner
+        run: |
+          test "$(git rev-parse HEAD)" = ea84409855b705c36df51ff84f82d6248bdee79c
+          test "$(uname -m)" = arm64
+          sw_vers
+          uname -m
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements-dev.txt
+          python -m pip check
+
+      - name: Compile Python sources
+        run: python -m compileall -q twn_toolkit tests
+
+      - name: Run test suite
+        run: python -m pytest -q --durations=50
