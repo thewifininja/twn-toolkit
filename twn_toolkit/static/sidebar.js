@@ -29,6 +29,18 @@
 
   const normalizeSearch = (value) => value.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
 
+  const searchTerms = (value) => normalizeSearch(value).match(/[\p{L}\p{N}]+/gu) || [];
+  const aliases = {
+    "multi-ssh": "mass SSH batch commands cmdlet host matrix",
+    "dns-response": "DNS lookup dig nslookup resolver",
+    "port-scanner": "TCP port scan connectivity",
+    "packet-capture": "capture PCAP tcpdump Wireshark",
+    "subnet-excluder": "subnet calculator CIDR exclusion",
+    "investigations": "case journal troubleshooting evidence",
+    "remote-terminal": "SSH console serial terminal",
+    "automations": "automation builder workflows scheduler",
+  };
+
   const searchableTools = (() => {
     const tools = new Map();
     sidebar.querySelectorAll("[data-nav-tool]").forEach((link) => {
@@ -40,6 +52,7 @@
       const path = [category, subgroup]
         .filter((part, index, values) => part && part !== label && values.indexOf(part) === index)
         .join(" › ");
+      const toolPath = new URL(link.href).pathname.replace(/\/$/, "").split("/").pop();
       tools.set(link.href, {
         href: link.href,
         label,
@@ -47,22 +60,37 @@
         category,
         path,
         active: link.classList.contains("active"),
-        search: normalizeSearch(`${label} ${path}`),
+        labelTerms: searchTerms(label),
+        aliasTerms: searchTerms(aliases[toolPath] || ""),
+        pathTerms: searchTerms(path),
       });
     });
     return [...tools.values()];
   })();
 
   const searchMatches = (value) => {
-    const query = normalizeSearch(value.trim());
-    if (!query) return [];
-    return searchableTools.filter((tool) => tool.search.includes(query));
+    const query = searchTerms(value);
+    if (!query.length) return [];
+    return searchableTools.flatMap((tool) => {
+      const termScores = query.map((term) => {
+        if (tool.labelTerms.includes(term)) return 6;
+        if (tool.labelTerms.some((word) => word.startsWith(term))) return 4;
+        if (tool.aliasTerms.some((word) => word.startsWith(term))) return 2;
+        if (tool.pathTerms.some((word) => word.startsWith(term))) return 1;
+        return 0;
+      });
+      if (termScores.includes(0)) return [];
+      const exact = query.join(" ") === tool.labelTerms.join(" ") ? 20 : 0;
+      return [{tool, score: exact + termScores.reduce((a, b) => a + b, 0)}];
+    }).sort((a, b) => b.score - a.score || a.tool.label.localeCompare(b.tool.label))
+      .map(({tool}) => tool);
   };
 
   const searchResult = (tool, className) => {
     const link = document.createElement("a");
     link.className = `${className}${tool.active ? " active" : ""}`;
     link.href = tool.href;
+    if (tool.active) link.setAttribute("aria-current", "page");
     link.title = tool.path ? `${tool.label} — ${tool.path}` : tool.label;
 
     const icon = document.createElement("span");
@@ -102,7 +130,7 @@
     dashboardSearchEmpty.hidden = true;
     if (!searching) return;
 
-    const matches = searchMatches(dashboardSearchInput.value).slice(0, 10);
+    const matches = searchMatches(dashboardSearchInput.value);
     dashboardSearchResults.hidden = matches.length === 0;
     dashboardSearchResults.replaceChildren(
       ...matches.map((tool) => searchResult(tool, "workspace-tool-search-result")),
@@ -213,21 +241,40 @@
     }
   });
 
-  searchInput?.addEventListener("input", renderSearch);
-  searchInput?.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && searchInput.value) {
+  const bindToolSearch = (input, results, render) => {
+    if (!input || !results) return;
+    input.addEventListener("input", render);
+    input.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const first = results.querySelector("a[href]");
+      if (event.key === "Enter" && first) {
+        event.preventDefault();
+        first.click();
+      } else if (event.key === "ArrowDown" && first) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.key === "Escape" && input.value) {
+        event.stopPropagation();
+        input.value = "";
+        render();
+      }
+    });
+    results.addEventListener("keydown", (event) => {
+      const links = Array.from(results.querySelectorAll("a[href]"));
+      const index = links.indexOf(document.activeElement);
+      if (index < 0) return;
+      const next = event.key === "ArrowDown" ? links[index + 1] :
+        event.key === "ArrowUp" ? (links[index - 1] || input) :
+        event.key === "Escape" ? input : null;
+      if (!next) return;
+      event.preventDefault();
       event.stopPropagation();
-      clearSearch();
-    }
-  });
-  dashboardSearchInput?.addEventListener("input", renderDashboardSearch);
-  dashboardSearchInput?.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && dashboardSearchInput.value) {
-      event.stopPropagation();
-      dashboardSearchInput.value = "";
-      renderDashboardSearch();
-    }
-  });
+      next.focus();
+    });
+  };
+
+  bindToolSearch(searchInput, searchResults, renderSearch);
+  bindToolSearch(dashboardSearchInput, dashboardSearchResults, renderDashboardSearch);
 
   const updateTopbarHeight = () => {
     if (!topbar) return;
@@ -270,6 +317,7 @@
     const collapsed = document.body.classList.contains("sidebar-collapsed");
     const open = document.body.classList.contains("sidebar-open");
     const expanded = desktopQuery.matches ? !collapsed : open;
+    sidebar.inert = !desktopQuery.matches && !open;
     button.setAttribute("aria-expanded", String(expanded));
     button.setAttribute("aria-label", expanded ? "Hide navigation" : "Show navigation");
     button.setAttribute("title", expanded ? "Hide navigation" : "Show navigation");
@@ -284,7 +332,14 @@
         document.body.classList.contains("sidebar-collapsed") ? "1" : "0",
       );
     } else {
-      document.body.classList.toggle("sidebar-open");
+      const opened = document.body.classList.toggle("sidebar-open");
+      if (!opened) {
+        button.focus();
+        clearSearch();
+      }
+      applyState();
+      if (opened) (searchInput || sidebar.querySelector("a[href]"))?.focus({preventScroll: true});
+      return;
     }
     applyState();
   };
@@ -378,6 +433,7 @@
     }
   });
   desktopQuery.addEventListener("change", () => {
+    if (!desktopQuery.matches && sidebar.contains(document.activeElement)) button.focus();
     document.body.classList.remove("sidebar-open");
     collapseFocusSidebar();
     if (!desktopQuery.matches) {
@@ -398,11 +454,12 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    if (searchInput?.value) {
+    if (searchInput?.value && sidebar.contains(document.activeElement)) {
       clearSearch();
     } else if (document.body.classList.contains("focus-sidebar-expanded")) {
       collapseFocusSidebar();
-    } else {
+    } else if (!desktopQuery.matches && document.body.classList.contains("sidebar-open")) {
+      button.focus();
       document.body.classList.remove("sidebar-open");
       applyState();
     }

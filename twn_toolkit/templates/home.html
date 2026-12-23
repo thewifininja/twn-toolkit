@@ -9,29 +9,6 @@
       <h1>Ready when you are, {{ current_user.username }}</h1>
       <p>Launch a tool, check what is still running, or pick up where the team left off.</p>
     </div>
-    <form class="workspace-window-form" method="get" action="{{ url_for('index') }}">
-      <input type="hidden" name="scoreboard_rank" value="{{ dashboard.scoreboard_rank.key }}">
-      <div class="workspace-window-preset">
-        <label for="activity-window">Activity range</label>
-        <select id="activity-window" name="activity_window" onchange="this.form.submit()">
-          {% for option in dashboard.window_options %}
-            <option value="{{ option.key }}" {% if option.key == dashboard.window.key %}selected{% endif %}>{{ option.label }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      {% if dashboard.window.key == 'custom' %}
-        <div class="workspace-custom-range">
-          <label for="activity-start">Start</label>
-          <input id="activity-start" type="datetime-local" step="1" name="activity_start" value="{{ dashboard.window.range_start }}" required>
-          <label for="activity-end">End</label>
-          <input id="activity-end" type="datetime-local" step="1" name="activity_end" value="{{ dashboard.window.range_end }}" required>
-          <button class="button-link secondary" type="submit">Apply range</button>
-        </div>
-        {% if dashboard.window.error %}
-          <span class="field-error">{{ dashboard.window.error }}</span>
-        {% endif %}
-      {% endif %}
-    </form>
   </header>
 
   <section class="workspace-launch-panel" aria-labelledby="quick-launch-title">
@@ -191,6 +168,29 @@
           </p>
         </div>
       </div>
+      <form class="workspace-window-form" method="get" action="{{ url_for('index') }}">
+        <input type="hidden" name="scoreboard_rank" value="{{ dashboard.scoreboard_rank.key }}">
+        <div class="workspace-window-preset">
+          <label for="activity-window">Activity range</label>
+          <select id="activity-window" name="activity_window" onchange="this.form.submit()">
+            {% for option in dashboard.window_options %}
+              <option value="{{ option.key }}" {% if option.key == dashboard.window.key %}selected{% endif %}>{{ option.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% if dashboard.window.key == 'custom' %}
+          <div class="workspace-custom-range">
+            <label for="activity-start">Start</label>
+            <input id="activity-start" type="datetime-local" step="1" name="activity_start" value="{{ dashboard.window.range_start }}" required>
+            <label for="activity-end">End</label>
+            <input id="activity-end" type="datetime-local" step="1" name="activity_end" value="{{ dashboard.window.range_end }}" required>
+            <button class="button-link secondary" type="submit">Apply range</button>
+          </div>
+          {% if dashboard.window.error %}
+            <span class="field-error">{{ dashboard.window.error }}</span>
+          {% endif %}
+        {% endif %}
+      </form>
       {% if dashboard.recent %}
         <ol class="workspace-activity-list">
           {% for event in dashboard.recent[:8] %}
