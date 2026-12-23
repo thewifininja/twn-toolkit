@@ -55,6 +55,17 @@ Exclude the separate experimental Remote Web pilot. Follow
   accounts, profiles, automation credentials, case result, datastore and 17
   SQLite databases. 78 focused regression tests passed, including download
   preflight ordering, legacy active jobs and interrupted hop refusal.
+- [x] Final locked runtime is prepared once, before the first bridge, with
+  conservative recovery-space checks and a private unactivated journal. The
+  existing historical updater's status remains intact. In a disconnected
+  v0.24.0 Python 3.10.18 rehearsal with an intentionally incomplete wheelhouse,
+  preparation refused before any hop: code version, runtime, status hash,
+  process IDs, HTTP 200 and 14 SQLite databases/synthetic records remained
+  unchanged. The same one-command migration with complete package artifacts
+  then passed v0.24.0 → published v0.27.0 → candidate v0.28.0/Python 3.12.3,
+  with 17 databases and healthy services. 71 focused tests passed (runtime,
+  upgrade compatibility/manager, version, and migration snapshot safety).
+  Repeat on the final security-fixed release package.
 - [ ] Historical second rollback v0.27.0 → v0.24.0 further acceptance:
   restored original code/runtime/data, but the v0.24.0 Gunicorn startup had
   a preexisting SQLite WAL-mode lock race and reported health failure. A

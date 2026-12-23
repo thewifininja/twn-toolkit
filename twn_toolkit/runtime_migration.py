@@ -443,9 +443,13 @@ def tool_archive(destination: Path) -> None:
     destination.chmod(0o600)
 
 
-def stage(root: Path, bundle: Path, checksum: str, python: Path, identifier: str, *, initialize_only=False) -> Path:
+def stage(root: Path, bundle: Path, checksum: str, python: Path, identifier: str, *,
+          initialize_only=False, chain_source: str | None = None) -> Path:
     verify_checksum(bundle, checksum)
-    current = installed_source_version(root)
+    # For a chain, prepare the final environment against the expected last
+    # format-1 version before the first intermediate updater can stop services.
+    # The actual installed version is checked again at activation.
+    current = chain_source if chain_source is not None else installed_source_version(root)
     manifest = validate_release_bundle(bundle, current_version=current, check_python=False)
     if manifest.get('minimum_python') != '3.11':
         raise UpgradeError('This migration tool requires a Python-3.11 release bundle.')
@@ -460,7 +464,7 @@ def stage(root: Path, bundle: Path, checksum: str, python: Path, identifier: str
     saved_bundle = journal / 'release.zip'
     shutil.copy2(bundle, saved_bundle)
     plan = {'format': 1, 'id': identifier, 'root': str(root), 'from_version': current,
-            'version': manifest['version'], 'state': 'staging', 'pid': os.getpid(),
+            'version': manifest['version'], 'state': 'chain_preparing' if chain_source is not None else 'staging', 'pid': os.getpid(),
             'bundle_sha256': checksum.lower(), 'tool_sha256': hashlib.sha256(tool.read_bytes()).hexdigest(),
             'backup': '', 'service_reload': False}
     write_json(journal / 'plan.json', plan)
@@ -469,7 +473,19 @@ def stage(root: Path, bundle: Path, checksum: str, python: Path, identifier: str
     return journal
 
 
-def finish_staging(journal: Path, python: Path) -> None:
+def check_recovery_space(root: Path, margin: int, *, additional_bridges=0) -> None:
+    # The old updater makes its own code/data backups, in addition to the
+    # final runtime recovery point. Budget conservatively for retained copies.
+    size = sum(p.stat().st_size for base in (root / 'instance', root / '.venv')
+               for p in base.rglob('*') if p.is_file())
+    code_size = sum(p.stat().st_size for name in ROOT_FILES + ROOT_DIRECTORIES
+                    for base in (root / name,)
+                    for p in ([base] if base.is_file() else base.rglob('*')) if p.is_file())
+    if shutil.disk_usage(root).free < size + additional_bridges * (size + code_size) + margin:
+        raise UpgradeError('Not enough space for a staged runtime and recovery points.')
+
+
+def finish_staging(journal: Path, python: Path, *, additional_bridges=0) -> None:
     root, plan = load_plan(journal)
     try:
         bundle = journal / 'release.zip'
@@ -477,10 +493,8 @@ def finish_staging(journal: Path, python: Path) -> None:
         payload = journal / 'payload'
         payload.mkdir()
         extract(bundle, payload, manifest)
-        # Reserve space for the environment, recovery point, and rollback copy.
-        size = sum(p.stat().st_size for base in (root / 'instance', root / '.venv') for p in base.rglob('*') if p.is_file())
-        if shutil.disk_usage(root).free < size + 1024 * 1024 * 1024:
-            raise UpgradeError('Not enough space for a staged runtime and recovery point.')
+        # Reserve space before creating the permanent target environment.
+        check_recovery_space(root, 1024 * 1024 * 1024, additional_bridges=additional_bridges)
         venv = journal / 'venv'
         print('Preparing an isolated Python environment; the installed toolkit is still running.', flush=True)
         if run([python, '-m', 'venv', venv], quiet=True, timeout=180).returncode:
@@ -501,9 +515,8 @@ def finish_staging(journal: Path, python: Path) -> None:
         tool = journal / 'migrate.pyz'
         if run([staged_python, '-c', 'import sys; sys.path.insert(0, sys.argv[1]); import twn_toolkit.upgrade_manager', tool], quiet=True).returncode:
             raise UpgradeError('The isolated migration worker could not be imported with the target dependencies.')
-        if shutil.disk_usage(root).free < size + 256 * 1024 * 1024:
-            raise UpgradeError('Not enough space remains for backup and runtime rollback.')
-        save_state(journal, plan, 'prepared')
+        check_recovery_space(root, 256 * 1024 * 1024, additional_bridges=additional_bridges)
+        save_state(journal, plan, 'chain_ready' if plan['state'] == 'chain_preparing' else 'prepared')
     except Exception:
         save_state(journal, plan, 'failed')
         raise
@@ -531,8 +544,14 @@ def load_plan(journal: Path) -> tuple[Path, dict]:
 
 
 def save_state(journal: Path, plan: dict, state: str, **values) -> None:
+    # Unactivated chain preparation has its own private journal only. Do not
+    # overwrite the historical updater's status/recovery information, including
+    # when its operation is in progress or when our preflight fails.
+    unactivated = plan['state'] in {'chain_preparing', 'chain_ready'} and state != 'prepared'
     plan.update(values, state=state, pid=os.getpid())
     write_json(journal / 'plan.json', plan)
+    if unactivated:
+        return
     write_json(Path(plan['root']) / '.twn-upgrades/status.json', {
         'id': plan['id'], 'operation': 'runtime-migration', 'state': state,
         'message': 'Python runtime migration: ' + state.replace('_', ' '),
@@ -667,8 +686,8 @@ def main(argv=None) -> int:
     parser.add_argument('--version', help='Exact reviewed stable release version')
     parser.add_argument('--bundle', type=Path)
     parser.add_argument('--sha256', help='Published checksum for a local bundle')
-    parser.add_argument('--plan', action='store_true', help='Show the supported upgrade path without downloading or changing anything')
-    parser.add_argument('--bridge-dir', type=Path, help='Optional offline directory containing official intermediate ZIPs and checksums')
+    parser.add_argument('--plan', action='store_true', help='Preview the upgrade path and interpreter prerequisites, without downloading or changing anything')
+    parser.add_argument('--bridge-dir', type=Path, help='Local directory containing official intermediate ZIPs and checksums (pip still needs dependencies)')
     parser.add_argument('--python', help='Installed Python 3.11+ executable; otherwise discovered automatically')
     parser.add_argument('--yes', action='store_true')
     parser.add_argument('--recover', type=Path, metavar='JOURNAL')
@@ -687,6 +706,19 @@ def main(argv=None) -> int:
                     pass
                 else:
                     raise UpgradeError('The migration worker is still running; recovery was not started.')
+            if args.recover and plan['state'] in {'chain_preparing', 'chain_ready'}:
+                # Before final activation, the preserved worker is not allowed
+                # to roll back any historical hop. Its own updater owns that
+                # operation and recovery point. Cancel only our preparation.
+                lock = root / '.twn-upgrades/operation.lock'
+                if lock.exists() and lock.read_text().strip() == plan['id']:
+                    with migration_lock(root, plan['id'], recover=True):
+                        save_state(journal, plan, 'failed')
+                else:
+                    with chain_lock(root):
+                        save_state(journal, plan, 'failed')
+                print('Interrupted chain preparation cancelled. Inspect the installed version and any intermediate upgrade status before retrying.')
+                return 0
             if args.recover and plan['state'] == 'staging':
                 with migration_lock(root, plan['id'], recover=True):
                     save_state(journal, plan, 'failed')
@@ -707,12 +739,13 @@ def main(argv=None) -> int:
         source = read_installed_version(root)
         route = upgrade_route(source, args.version)
         print('Upgrade path: ' + ' → '.join('v' + part for part in [source, *route]), flush=True)
-        if args.plan:
-            return 0
         python = choose_python(args.python)
+        if len(route) > 1 and python_version(root / '.venv/bin/python') < (3, 10):
+            raise UpgradeError('The intermediate stable release requires an existing Python 3.10+ runtime. No upgrade was started.')
+        if args.plan:
+            print('Interpreter prerequisites verified. Release assets, dependencies, free space and idle work have not been checked.')
+            return 0
         if len(route) > 1:
-            if python_version(root / '.venv/bin/python') < (3, 10):
-                raise UpgradeError('The intermediate stable release requires an existing Python 3.10+ runtime. No upgrade was started.')
             legacy_idle(root)
         else:
             ensure_idle(root)
@@ -744,23 +777,39 @@ def main(argv=None) -> int:
             with chain_lock(root):
                 if read_installed_version(root) != source:
                     raise UpgradeError('The installed version changed while planning. Rerun the tool.')
-                for bridge in bridges:
-                    run_bridge(root, *bridge)
-                ensure_idle(root)
-                # The journal retains its own verified bundle and recovery worker.
-                journal = stage(root, bundle, checksum, python, identifier, initialize_only=True)
+                # Prepare the permanent final venv before running ANY bridge;
+                # keep its journal explicitly unactivated until the verified
+                # final format-1 source and exclusive operation lock agree.
+                journal = stage(root, bundle, checksum, python, identifier, initialize_only=True,
+                                chain_source=previous if bridges else None)
                 _, plan = load_plan(journal)
                 if plan['version'] != args.version:
                     save_state(journal, plan, 'failed')
                     raise UpgradeError('The selected version does not match the bundle.')
+                if bridges:
+                    try:
+                        finish_staging(journal, python, additional_bridges=len(bridges))
+                        for bridge in bridges:
+                            run_bridge(root, *bridge)
+                    except Exception:
+                        _, plan = load_plan(journal)
+                        if plan['state'] not in TERMINAL:
+                            save_state(journal, plan, 'failed')
+                        raise
                 # Claim final operation lock before releasing the chain guard.
                 with migration_lock(root, identifier):
                     try:
+                        if installed_source_version(root) != plan['from_version']:
+                            raise UpgradeError('Installed version changed; final migration was not activated.')
                         ensure_idle(root)
-                        finish_staging(journal, python)
+                        if bridges:
+                            check_recovery_space(root, 256 * 1024 * 1024)
+                            save_state(journal, plan, 'prepared')
+                        else:
+                            finish_staging(journal, python)
                     except Exception:
                         _, plan = load_plan(journal)
-                        if plan['state'] == 'staging':
+                        if plan['state'] in {'staging', 'chain_ready'}:
                             save_state(journal, plan, 'failed')
                         raise
                     print('Staged and checked the new runtime. Switching through the isolated migration worker.', flush=True)

@@ -176,16 +176,100 @@ def test_online_chain_downloads_and_validates_every_bundle_before_first_hop(tmp_
     monkeypatch.setattr(migration, 'download_release', download)
     monkeypatch.setattr(migration, 'verify_hop', validate)
     monkeypatch.setattr(migration, 'run_bridge', stop_first)
+    def stage(*args, **kwargs):
+        order.append(('stage', kwargs['chain_source']))
+        return tmp_path / 'journal'
+    def finish(journal, python, *, additional_bridges):
+        order.append(('prepare', additional_bridges))
+    plan = {'version': '0.28.0', 'state': 'chain_ready'}
+    monkeypatch.setattr(migration, 'stage', stage)
+    monkeypatch.setattr(migration, 'finish_staging', finish)
+    monkeypatch.setattr(migration, 'load_plan', lambda journal: (root, plan))
+    monkeypatch.setattr(migration, 'save_state', lambda *args: None)
     assert migration.main(['--root', str(root), '--version', '0.28.0', '--yes']) == 1
     assert order == [
         ('download','0.19.3'), ('validate','0.19.1','0.19.3',False),
         ('download','0.27.0'), ('validate','0.19.3','0.27.0',False),
         ('download','0.28.0'), ('validate','0.27.0','0.28.0',True),
+        ('stage','0.27.0'), ('prepare',2),
         ('execute','0.19.1','0.19.3'),
     ]
     assert migration.read_installed_version(root) == '0.19.1'
     assert 'injected bridge refusal' in capsys.readouterr().err
 
+
+
+def test_chain_target_dependency_failure_never_runs_bridge(tmp_path, monkeypatch, capsys):
+    root = installed(tmp_path)
+    (root / 'twn_toolkit/version.py').write_text('APP_VERSION = "0.24.0"\n')
+    bundle, checksum = make_bundle(tmp_path)
+    bridge = tmp_path / 'bridge.zip'
+    bridge.write_bytes(b'prevalidated bridge')
+    old = migration.snapshot(root / '.venv')
+    workspace = root / '.twn-upgrades'
+    workspace.mkdir()
+    historical_status = workspace / 'status.json'
+    historical_status.write_text('{"state":"succeeded","id":"old-upgrade"}')
+    execute = Mock()
+    monkeypatch.setattr(migration, 'download_release', lambda *args: (bridge, '1' * 64))
+    monkeypatch.setattr(migration, 'verify_hop', lambda *args, **kwargs: None)
+    monkeypatch.setattr(migration, 'run_bridge', execute)
+    monkeypatch.setattr(migration, 'choose_python', lambda _: Path(sys.executable))
+    monkeypatch.setattr(migration, 'python_version', lambda _: (3, 12))
+    def fail_pip(command, **kwargs):
+        if 'venv' in command:
+            (Path(command[-1]) / 'bin').mkdir(parents=True)
+        return subprocess.CompletedProcess(command, int('pip' in command), '', '')
+    monkeypatch.setattr(migration, 'run', fail_pip)
+    assert migration.main(['--root', str(root), '--version', '0.28.0',
+                           '--bundle', str(bundle), '--sha256', checksum, '--yes']) == 1
+    assert 'Staged dependency' in capsys.readouterr().err
+    execute.assert_not_called()
+    assert migration.read_installed_version(root) == '0.24.0'
+    assert migration.snapshot(root / '.venv') == old
+    assert (root / 'instance/key').read_bytes() == b'original-key'
+    assert not (root / '.twn-upgrades/operation.lock').exists()
+    assert json.loads(historical_status.read_text()) == {"state":"succeeded","id":"old-upgrade"}
+    journal, = (root / '.twn-upgrades/runtime-migrations').iterdir()
+    assert migration.load_plan(journal)[1]['state'] == 'failed'
+
+
+@pytest.mark.parametrize('owned_lock', [False, True])
+def test_cancel_interrupted_chain_preparation_without_rollback(tmp_path, monkeypatch, owned_lock):
+    root = installed(tmp_path)
+    (root / 'twn_toolkit/version.py').write_text('APP_VERSION = "0.24.0"\n')
+    bundle, checksum = make_bundle(tmp_path)
+    identifier = 'f' * 32
+    (root / '.twn-upgrades').mkdir()
+    monkeypatch.setattr(migration, 'python_version', lambda _: (3, 12))
+    journal = migration.stage(root, bundle, checksum, Path(sys.executable), identifier,
+                              initialize_only=True, chain_source='0.27.0')
+    plan = migration.load_plan(journal)[1]
+    plan['pid'] = 999999999
+    plan['state'] = 'chain_ready' if owned_lock else 'chain_preparing'
+    migration.write_json(journal / 'plan.json', plan)
+    lock = root / '.twn-upgrades/operation.lock'
+    if owned_lock:
+        lock.write_text(identifier + '\n')
+    run = Mock()
+    monkeypatch.setattr(migration, 'run', run)
+    assert migration.main(['--recover', str(journal)]) == 0
+    run.assert_not_called()
+    assert migration.read_installed_version(root) == '0.24.0'
+    assert migration.load_plan(journal)[1]['state'] == 'failed'
+    assert not lock.exists()
+
+
+def test_plan_reports_missing_interpreter(tmp_path, monkeypatch, capsys):
+    root = installed(tmp_path)
+    (root / 'twn_toolkit/version.py').write_text('APP_VERSION = "0.24.0"\n')
+    monkeypatch.setattr(migration, 'python_version', lambda _: (3, 10))
+    assert migration.main(['--root', str(root), '--version', '0.28.0',
+                           '--python', sys.executable, '--plan']) == 1
+    captured = capsys.readouterr()
+    assert 'v0.24.0 → v0.27.0 → v0.28.0' in captured.out
+    assert 'Install Python 3.11+' in captured.err
+    assert not (root / '.twn-upgrades').exists()
 
 def test_legacy_active_jobs_stop_chain(tmp_path):
     import sqlite3
