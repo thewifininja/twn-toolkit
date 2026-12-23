@@ -13,6 +13,7 @@ from .automation_heartbeat import (
     AUTOMATION_HEARTBEAT_MAX_AGE_SECONDS,
     automation_heartbeat_fresh,
 )
+from .distributed_progress import DISTRIBUTED_PROGRESS_FILE, distributed_progress_state
 from .log_retention import LogRetention
 from .pidfiles import (
     acquire_singleton_lock,
@@ -60,6 +61,8 @@ def supervise_once(root: Path, instance: Path, retry_after: dict[str, float], *,
                 healthy = _heartbeat_fresh(instance / heartbeat_name, AUTOMATION_HEARTBEAT_MAX_AGE_SECONDS)
             if healthy:
                 retry_after.pop(pid_name, None)
+                if command == "distributed-restart":
+                    _observe_distributed_progress(instance, pid_name, retry_after)
                 continue
             print(f"Supervisor restarting {label}.", flush=True)
             result = subprocess.run([str(root / "twn"), command], cwd=root,
@@ -82,6 +85,23 @@ def supervise_once(root: Path, instance: Path, retry_after: dict[str, float], *,
     except Exception as exc:
         retry_after["iperf"] = time.monotonic() + RESTART_COOLDOWN_SECONDS
         print(f"Could not supervise managed iPerf3 listeners: {type(exc).__name__}: {exc}", flush=True)
+
+
+def _observe_distributed_progress(
+    instance: Path, pid_name: str, retry_after: dict[str, float]
+) -> None:
+    key = "distributed-progress-warning"
+    try:
+        pid = int((instance / pid_name).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return
+    state = distributed_progress_state(instance / DISTRIBUTED_PROGRESS_FILE, pid)
+    if state != "stale":
+        retry_after.pop(key, None)
+    elif time.monotonic() >= retry_after.get(key, 0):
+        print("Distributed worker is running but its local control loop is not advancing.", flush=True)
+        # Do not interrupt in-flight work based on this one observation.
+        retry_after[key] = time.monotonic() + 300
 
 
 def _write_heartbeat(path: Path) -> None:

@@ -372,10 +372,16 @@ Earlier action results:
       <div class="form-grid">
         <label>Capture interface
           <select name="capture_action_interface" required>
+            {% if not capture_interfaces %}
+              <option value="">No interfaces available</option>
+            {% endif %}
             {% for interface in capture_interfaces %}
               <option value="{{ interface.name }}" {% if config.get('interface', config.get('capture_action_interface', '')) == interface.name %}selected{% endif %}>{{ interface.name }}{% if interface.loopback %} · loopback{% endif %}</option>
             {% endfor %}
           </select>
+          {% if capture_interface_error %}
+            <small class="field-note">{{ capture_interface_error }}</small>
+          {% endif %}
         </label>
         <label>Duration
           <div class="input-suffix"><input name="capture_action_duration" type="number" min="5" max="300" value="{{ config.get('duration_seconds', config.get('capture_action_duration', '60')) }}" required><span>seconds</span></div>

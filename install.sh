@@ -92,7 +92,7 @@ echo "Installing toolkit requirements..."
 "$VENV/bin/python" -m pip check
 
 chmod +x "$ROOT/twn"
-mkdir -p "$INSTANCE"
+(umask 077 && mkdir -p "$INSTANCE")
 
 if [ "$PREPARE_ONLY" -eq 1 ]; then
   INSTALL_STAGE=complete

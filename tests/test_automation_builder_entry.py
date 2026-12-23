@@ -74,3 +74,17 @@ def test_legacy_bookmark_still_requires_admin(setup):
     assert '/login' in client.get('/automations/guided').location
     client.post('/login', data={'username': 'viewer', 'password': 'TemporaryPassword123!'})
     assert client.get('/automations/guided').status_code == 403
+
+
+@pytest.mark.parametrize("section", ["", "/actions", "/conditions", "/schedules"])
+def test_interface_probe_failure_keeps_automation_pages_available(setup, monkeypatch, section):
+    app, _ = setup
+
+    def denied():
+        raise PermissionError("test fixture: interface enumeration denied")
+
+    monkeypatch.setattr("twn_toolkit.automation_routes.capture_interfaces", denied)
+    page = app.test_client().get(f"/automations{section}")
+    assert page.status_code == 200
+    if section == "/actions":
+        assert b"Capture interfaces are unavailable on this host." in page.data
