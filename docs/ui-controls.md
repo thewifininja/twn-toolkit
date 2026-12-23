@@ -38,6 +38,22 @@ a themed, bounded popover outside the table's clipping area, available on hover,
 keyboard focus and tap. Escape and an outside tap dismiss it. Position the popup
 above or below its trigger without covering the trigger itself.
 
+## Typography and workspace hierarchy
+
+Use the shared interface font for prose, labels, headings and navigation; keep
+technical multiline input, terminal content and code in the shared monospace
+font. Both follow text scale. Reserve accent colors for actions, focus, or
+status rather than decorating every heading. Keep density and palette controls
+independent of the visual hierarchy.
+
+The dashboard and recording case journal reuse the same permitted-tool search
+component. Keep new-case navigation hidden when the user lacks investigations
+access or already has an open case. An in-case launcher must only describe
+recording to that journal when it is the user's currently recording case.
+
+Synthetic screenshots: [dashboard](images/workspace-dashboard.png) and
+[mobile case](images/workspace-case-mobile.png).
+
 ## Fields
 
 `static/appearance.css` owns sizing for ordinary single-line inputs, native

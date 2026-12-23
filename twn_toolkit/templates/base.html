@@ -385,7 +385,8 @@
             </section>
           {% endif %}
         {% endwith %}
-        {% if active_investigation %}
+        {% set viewing_active_journal = active_investigation and investigation is defined and active_investigation_tab|default('') == 'journal' and active_investigation.id == investigation.id %}
+        {% if active_investigation and not viewing_active_journal %}
           <section class="active-investigation-banner {{ active_investigation.state }}" aria-label="Active case">
             <a class="active-investigation-copy" href="{{ url_for('investigation_detail', investigation_id=active_investigation.id) }}">
               <span class="active-investigation-indicator" aria-hidden="true"></span>
@@ -393,7 +394,7 @@
                 <small>{{ 'Recording to' if active_investigation.is_recording else 'Recording paused for' }}</small>
                 <strong>{{ active_investigation.title }}</strong>
               </span>
-              <span class="active-investigation-count">{{ active_investigation.event_count }} events</span>
+              <span class="active-investigation-count">{{ active_investigation.event_count }} {{ "event" if active_investigation.event_count == 1 else "events" }}</span>
               {% if active_investigation.is_shared %}<span class="active-investigation-count">{{ active_investigation.participant_count }} operators</span>{% endif %}
             </a>
             <div class="active-investigation-actions">
