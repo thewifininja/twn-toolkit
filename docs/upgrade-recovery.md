@@ -40,11 +40,21 @@ points retain their original behavior.
 
 ## What a supported release contains
 
-Every published stable release intended for in-app upgrade has two assets:
+Every published stable release intended for in-app upgrade has at least these two assets:
 
 - `twn-toolkit-vX.Y.Z.zip`, containing application files and an internal
   manifest with a SHA-256 digest, size, and mode for every file.
 - `twn-toolkit-vX.Y.Z.zip.sha256`, containing the digest for the whole bundle.
+
+For the Python 3.11 and format-2 transition, confirm both standalone migration
+assets are also attached before announcing the release:
+
+- `twn-runtime-migrate.pyz`
+- `twn-runtime-migrate.pyz.sha256`
+
+Use the independently verified migrator with the exact stable release version
+when the installed updater understands only format 1. See
+[Moving to Python 3.11 or newer](python-upgrade.md).
 
 The release workflow builds these assets from the published tag and attaches
 them to the release. The updater accepts only stable versions newer than the

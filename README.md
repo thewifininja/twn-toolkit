@@ -13,7 +13,14 @@ conditions, response pipelines, retained output, access control, and an
 operational dashboard—without requiring a separate database server or cloud
 service.
 
-Current release: **v0.27.0**
+Proposed release: **v0.28.0** (unreleased candidate)
+
+The next stable release focuses on safer migration, continuity for diagnostic
+runs and terminal sessions, and a more readable workspace. Start an investigation
+from Dashboard, find a tool from the recording journal, and return directly to
+the exact result. Python 3.11+ is now required; existing format-1 installations
+must use the independently verified [runtime migration tool](docs/python-upgrade.md)
+and preserve the original runtime until acceptance.
 
 v0.27.0 improves [Bulk SSH library editing and run assembly](docs/bulk-ssh-workflow.md)
 with copies from current edits, retained action drafts and run order, and quoted
@@ -45,7 +52,7 @@ Shared Save controls and compact MSO switches follow the application's themes.
 Use the built-in updater on Mainframe and Agents, then reload open browser pages.
 The verified bundle retains the v0.9.0 minimum direct-upgrade boundary; see the
 existing updater exceptions below for older service installations.
-[Release notes and compatibility](docs/release-0.27.0-checklist.md).
+[Proposed release scope and gates](docs/release-0.28.0-checklist.md).
 
 > [!CAUTION]
 > This software can send packets, test credentials, change managed devices,
