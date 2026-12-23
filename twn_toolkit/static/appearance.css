@@ -7,12 +7,13 @@
 }
 
 :root {
-  --ui-font: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --ui-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ui-mono-font: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --ui-radius: 0;
-  --ui-gap: 6px;
-  --ui-panel-padding: 10px;
+  --ui-gap: 8px;
+  --ui-panel-padding: 14px;
   --ui-control-height: 34px;
-  --ui-field-font-size: 0.72rem;
+  --ui-field-font-size: 0.82rem;
   --ui-field-height: max(var(--ui-control-height), calc(var(--ui-field-font-size) * 1.5 + 16px));
   --ui-sidebar-expanded-width: 274px;
   --ui-sidebar-width: var(--ui-sidebar-expanded-width);
@@ -30,7 +31,7 @@
 
 [data-density="comfortable"] {
   --ui-gap: 10px;
-  --ui-panel-padding: 14px;
+  --ui-panel-padding: 18px;
   --ui-control-height: 40px;
   --page-inline-gutter: 14px;
   --workspace-section-gap: 10px;
@@ -293,6 +294,15 @@ textarea {
   font-family: var(--ui-font);
 }
 
+/* Human-readable controls and headings; preserve fixed-width technical content. */
+pre, code, kbd, samp, textarea, .result-output {
+  font-family: var(--ui-mono-font);
+  font-variant-ligatures: none;
+}
+:is(.investigation-note-form, .investigation-create-form, .active-case-note-form) textarea {
+  font-family: var(--ui-font);
+}
+
 fieldset,
 .home-hero > *,
 .dashboard-hero > * {
@@ -303,8 +313,8 @@ fieldset,
 body {
   background: var(--bg);
   color: var(--ink);
-  font-size: 0.78rem;
-  line-height: 1.42;
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 
 body,
@@ -348,6 +358,7 @@ body,
 .sidebar-toggle:focus-visible { background: var(--nav-raised); }
 
 .brand {
+  font-family: var(--ui-mono-font);
   letter-spacing: -0.02em;
 }
 
@@ -407,7 +418,7 @@ body,
   min-height: 32px;
   padding: 0 8px;
 }
-.side-nav-search input { color: #e7eee9; font-size: 0.68rem; min-height: 30px; }
+.side-nav-search input { color: #e7eee9; font-size: 0.82rem; min-height: 30px; }
 .side-nav-search input::placeholder { color: #83928b; }
 .side-nav-search-icon svg { height: 14px; width: 14px; }
 
@@ -436,8 +447,8 @@ body,
 .side-nav-section summary {
   border-radius: 0;
   color: #83928b;
-  font-size: 0.57rem;
-  letter-spacing: 0.12em;
+  font-size: 0.72rem;
+  letter-spacing: 0.045em;
   min-height: 25px;
   padding: 4px 6px;
 }
@@ -539,8 +550,8 @@ body,
   cursor: pointer;
   display: grid;
   font: inherit;
-  font-size: 0.64rem;
-  font-weight: 720;
+  font-size: 0.82rem;
+  font-weight: 650;
   gap: 7px;
   grid-template-columns: 16px minmax(0, 1fr) auto 14px;
   list-style: none;
@@ -614,8 +625,8 @@ body,
   border: 1px solid transparent;
   color: #c9d2ce;
   display: flex;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.82rem;
+  font-weight: 600;
   gap: 7px;
   line-height: 1.25;
   min-height: 30px;
@@ -646,8 +657,8 @@ body,
 /* Direct tools, including Investigations, share the exact tool-row type scale. */
 .side-nav-category-direct .side-nav-item.direct > .side-nav-tool-link,
 .side-nav-category-direct .side-nav-item.direct > .side-nav-tool-link.active {
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .side-nav-category-direct .side-nav-icon {
@@ -937,23 +948,22 @@ h2,
 h3,
 h4,
 strong { color: var(--ink); }
-h1 { font-size: clamp(1.25rem, 2vw, 1.65rem); letter-spacing: -0.045em; }
-h2 { font-size: 1rem; letter-spacing: -0.025em; }
-h3 { font-size: 0.88rem; }
+h1 { font-size: clamp(1.45rem, 2vw, 1.85rem); letter-spacing: -0.028em; }
+h2 { font-size: 1.1rem; letter-spacing: -0.018em; }
+h3 { font-size: 0.95rem; }
 .workspace-intro h1,
 .workspace-header h1,
 .panel-head h1 { margin: 2px 0 3px; }
 .workspace-intro p,
 .workspace-header p,
 .panel-head p,
-.section-head p { color: var(--muted); font-size: 0.7rem; line-height: 1.45; }
+.section-head p { color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
 .eyebrow,
 .saved-profile-kicker {
-  color: var(--accent);
-  font-size: 0.58rem;
-  letter-spacing: 0.14em;
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.065em;
 }
-.eyebrow::before { content: "// "; }
 
 .section-head {
   border-bottom: 1px solid var(--line);
@@ -961,7 +971,6 @@ h3 { font-size: 0.88rem; }
   margin-bottom: 8px;
   padding-bottom: 7px;
 }
-.section-head h2::before { color: var(--depth-primary); content: ":: "; }
 
 button,
 .button-link,
@@ -989,8 +998,8 @@ button,
   align-items: center;
   box-shadow: none;
   display: inline-flex;
-  font-size: 0.7rem;
-  font-weight: 720;
+  font-size: 0.82rem;
+  font-weight: 650;
   justify-content: center;
   line-height: 1.15;
   min-height: var(--ui-control-height);
@@ -1428,12 +1437,12 @@ fieldset,
   border-radius: var(--ui-radius);
 }
 
-table { border-collapse: collapse; font-size: 0.68rem; }
+table { border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
 th {
   background: var(--nav);
   color: #c9d2ce;
-  font-size: 0.58rem;
-  letter-spacing: 0.08em;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
   padding: 7px 8px;
   text-transform: uppercase;
 }
@@ -1869,8 +1878,8 @@ main .checkbox-actions .link-button {
   padding: 4px 6px;
 }
 .active-investigation-copy { gap: 7px; }
-.active-investigation-copy small { font-size: 0.55rem; letter-spacing: 0.1em; }
-.active-investigation-copy strong { font-size: 0.72rem; }
+.active-investigation-copy small { font-size: 0.7rem; letter-spacing: 0.035em; }
+.active-investigation-copy strong { font-size: 0.86rem; }
 .active-investigation-actions { gap: 4px; }
 .active-investigation-actions .active-investigation-action { min-height: 28px; padding: 4px 7px; }
 
@@ -2056,7 +2065,7 @@ dialog::backdrop { background: rgb(5 8 10 / 68%); }
 .terminal-screen,
 .remote-terminal-surface,
 .terminal-emulator {
-  font-family: var(--ui-font);
+  font-family: var(--ui-mono-font);
   font-variant-ligatures: none;
 }
 

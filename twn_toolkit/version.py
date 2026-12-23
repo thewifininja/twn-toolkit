@@ -1,6 +1,35 @@
-APP_VERSION = "0.27.0"
+APP_VERSION = "0.28.0"
 
 RELEASE_NOTES = (
+    {
+        "version": "0.28.0",
+        "date": "2026-12-23",
+        "title": "More reliable diagnostics and a clearer workspace",
+        "summary": "Find tools more easily, keep troubleshooting context, recover interrupted work, and upgrade with safer runtime and database safeguards.",
+        "groups": (
+            {"title": "Workspace and cases", "items": (
+                "Read headings, labels and navigation in a calmer interface font, with monospace retained for technical text and terminals. Existing palettes, layouts, density and text sizing remain available.",
+                "Open tools by common search terms in any order; use Enter and arrow keys, and restore keyboard focus when closing mobile navigation.",
+                "Start a case from Dashboard and launch permitted tools from its recording journal. Open the exact recorded result even when newer entries have moved it onto another journal page.",
+                "Preserve note/report drafts and make safe journal handoff clearer; distinguish automatic recording from deliberate notes.",
+            )},
+            {"title": "Diagnostic and terminal workflows", "items": (
+                "Compose Bulk SSH commands in a clearer three-step task flow, with consistent labels, collapsed individual overrides and explicit run review; keep draft intent when returning from review.",
+                "Keep active diagnostic runs reachable before finished history, retain drafts across failures and clarify retries, cancellation and unconfirmed outcomes.",
+                "Retain Bulk Transfer per-destination outcome evidence rather than implying success from worker completion; show retry and read-back boundaries.",
+                "Improve Remote Terminal refresh, recovery and session continuity guidance, and preserve Automation drafts while creating reusable prerequisites.",
+            )},
+            {"title": "Reliability, deployment and compatibility", "items": (
+                "Require Python 3.11 or newer. Existing format-1 installations use the independently verified runtime migration tool, which automatically handles the necessary intermediate stable releases for v0.11.0 and newer; preserve recovery points and the original runtime for rollback.",
+                "Use verified WAL-aware SQLite migration backups and reject corrupt ledgers before mutation. New instance directories use private permissions; existing permissions are not rewritten.",
+                "Keep Automation screens available when interface discovery is denied; capture checks still fail closed. Warn about stalled local distributed-worker progress without interrupting active jobs.",
+                "Renew Agent client certificates on authenticated heartbeats, strengthen lifecycle locking, and distinguish incomplete Agent reports from GUI protocol mismatches.",
+                "Update dependency pins and redirect/error handling for security and compatibility. Save drafts and finish live jobs and terminal sessions before upgrading; upgrade each host separately.",
+                "Known upstream Pillow 13.0.0 low-severity ImageMath denial-of-service advisory CVE-2026-137940: Toolkit does not expose the affected operation. The dependency remains affected; a follow-up patch is planned once fixed stable artifacts are available.",
+                "The experimental Remote Web pilot and further experimental hardening remain outside this stable release.",
+            )},
+        ),
+    },
     {
         "version": "0.27.0",
         "date": "2026-10-16",

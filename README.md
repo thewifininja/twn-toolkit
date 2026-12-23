@@ -13,7 +13,14 @@ conditions, response pipelines, retained output, access control, and an
 operational dashboard—without requiring a separate database server or cloud
 service.
 
-Current release: **v0.27.0**
+Current release: **v0.28.0**
+
+This release focuses on safer migration, continuity for diagnostic
+runs and terminal sessions, and a more readable workspace. Start an investigation
+from Dashboard, find a tool from the recording journal, and return directly to
+the exact result. Python 3.11+ is now required; existing format-1 installations
+must use the independently verified [runtime migration tool](docs/python-upgrade.md)
+and preserve the original runtime until acceptance.
 
 v0.27.0 improves [Bulk SSH library editing and run assembly](docs/bulk-ssh-workflow.md)
 with copies from current edits, retained action drafts and run order, and quoted
@@ -43,9 +50,16 @@ and recover retained output on return without increasing ordinary Agent idle pol
 Shared Save controls and compact MSO switches follow the application's themes.
 
 Use the built-in updater on Mainframe and Agents, then reload open browser pages.
-The verified bundle retains the v0.9.0 minimum direct-upgrade boundary; see the
-existing updater exceptions below for older service installations.
-[Release notes and compatibility](docs/release-0.27.0-checklist.md).
+The v0.28.0 format-2 bundle requires a v0.27.0 source installation or newer.
+The standalone migration tool automatically plans and executes the supported
+intermediate upgrades for v0.11.0 and newer; older installations need one
+conventional step first. See the [migration guide](docs/python-upgrade.md).
+[Release scope and validation](docs/release-0.28.0-checklist.md).
+
+**Known dependency advisory:** Pillow 13.0.0 remains affected by the low-severity
+CVE-2026-137940 ImageMath denial-of-service issue. Toolkit does not expose the
+affected operation. See [the reviewed exception](docs/security-advisories.md#pillow--cve-2026-137940)
+and planned patch; this release does not fix the upstream vulnerability.
 
 > [!CAUTION]
 > This software can send packets, test credentials, change managed devices,

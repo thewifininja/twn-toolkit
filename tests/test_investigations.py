@@ -841,6 +841,37 @@ class InvestigationRouteTests(unittest.TestCase):
                 f"/investigations/{investigation_id}",
             )
 
+    def test_dashboard_case_launch_and_active_journal_tool_search(self) -> None:
+        with tempfile.TemporaryDirectory() as instance:
+            app = create_app(instance)
+            app.testing = True
+            client = app.test_client()
+            self.assertIn(b'href="/investigations?new=1"', client.get("/").data)
+            # A closed historical case must not hide the new case form.
+            client.post("/investigations", data={"title": "Earlier case"})
+            store = InvestigationStore(instance)
+            earlier = store.active_for_user("test-user")
+            earlier_url = f"/investigations/{earlier['id']}"
+            client.post(earlier_url + "/state", data={"state": "completed"})
+            self.assertIn(
+                b'class="panel investigation-create-panel" open',
+                client.get("/investigations?new=1").data,
+            )
+            client.post("/investigations", data={"title": "Current case"})
+            active = store.active_for_user("test-user")
+            active_url = f"/investigations/{active['id']}"
+            self.assertNotIn(b'href="/investigations?new=1"', client.get("/").data)
+            page = client.get(active_url).data
+            self.assertIn(b'aria-label="Find a tool for this case"', page)
+            self.assertEqual(page.count(b'id="dashboard-tool-search-input"'), 1)
+            self.assertNotIn(b'class="active-investigation-banner', page)
+            self.assertIn(b'class="active-investigation-banner', client.get(active_url + "/evidence").data)
+            self.assertNotIn(b'case-tool-launch-title', client.get(earlier_url).data)
+            self.assertNotIn(b'case-tool-launch-title', client.get(active_url + "/evidence").data)
+            client.post(active_url + "/state", data={"state": "paused"})
+            self.assertNotIn(b'case-tool-launch-title', client.get(active_url).data)
+            self.assertNotIn(b'href="/investigations?new=1"', client.get("/").data)
+
     def test_one_off_snmp_is_case_evidence_without_credentials(self) -> None:
         with tempfile.TemporaryDirectory() as instance:
             app = create_app(instance)
@@ -1438,6 +1469,10 @@ class InvestigationRouteTests(unittest.TestCase):
             self.assertIsNotNone(investigation)
             investigation_url = f"/investigations/{investigation['id']}"
             self.assertEqual(client.get(investigation_url).status_code, 200)
+            # Case launch search derives its choices from the permission-filtered sidebar.
+            alice_page = client.get(investigation_url).data
+            self.assertIn(b'aria-label="Find a tool for this case"', alice_page)
+            self.assertNotIn(b'href="/tools/subnet-excluder"', alice_page)
             alice_id = auth.get_user("alice")["id"]
             bob_id = auth.get_user("bob")["id"]
             added = client.post(
@@ -1527,6 +1562,7 @@ class InvestigationRouteTests(unittest.TestCase):
                 "/login",
                 data={"username": "charlie", "password": "yet another long password"},
             )
+            self.assertNotIn(b'href="/investigations?new=1"', client.get("/").data)
             self.assertEqual(client.get("/investigations").status_code, 403)
 
     def test_vertical_slice_records_dns_notes_evidence_and_renders_report(self) -> None:
@@ -2041,6 +2077,12 @@ class InvestigationRouteTests(unittest.TestCase):
                 },
             )
             self.assertTrue(speed.get_json()["case_recorded"])
+            speed_payload = speed.get_json()
+            self.assertEqual(speed_payload["investigation_id"], investigation_id)
+            speed_event_id = speed_payload["journal_event_id"]
+            speed_journal = client.get(f"/investigations/{investigation_id}?include_event={speed_event_id}")
+            self.assertEqual(speed_journal.status_code, 200)
+            self.assertIn(f'id="event-{speed_event_id}" tabindex="-1"'.encode(), speed_journal.data)
 
             events = store.events_for_user(investigation_id, "test-user")
             recorded_tools = {
@@ -2281,6 +2323,58 @@ class InvestigationRouteTests(unittest.TestCase):
             report = client.get(f"/investigations/{investigation['id']}/report")
             self.assertIn(b"Browser public address", report.data)
             self.assertIn(b"192.0.2.128/25", report.data)
+
+    def test_recorded_result_links_to_exact_event_even_after_pagination(self) -> None:
+        from html.parser import HTMLParser
+        from urllib.parse import urlsplit
+
+        class ResultLink(HTMLParser):
+            href = ""
+            def handle_starttag(self, tag, attrs):
+                values = dict(attrs)
+                if tag == "a" and "include_event=" in values.get("href", ""):
+                    self.href = values["href"]
+
+        with tempfile.TemporaryDirectory() as instance:
+            app = create_app(instance)
+            app.testing = True
+            client = app.test_client()
+            client.post("/investigations", data={"title": "Address plan"})
+            store = InvestigationStore(instance)
+            case = store.active_for_user("test-user")
+            case_url = f"/investigations/{case['id']}"
+            form = {"supernets": "192.0.2.0/24", "exclusions": "192.0.2.0/25"}
+            first = client.post("/tools/subnet-excluder", data=form)
+            parser = ResultLink()
+            parser.feed(first.get_data(as_text=True))
+            events = store.events_for_user(case["id"], "test-user")
+            event = next(e for e in events if e["tool_id"] == "tools.subnet_excluder")
+            self.assertEqual(
+                parser.href, f"{case_url}?include_event={event['id']}#event-{event['id']}"
+            )
+            client.post("/tools/subnet-excluder", data=form)
+            _record_journal_events(store, case, user_id="test-user", username="test-user",
+                                   count=JOURNAL_EVENT_PAGE_SIZE + 2)
+            self.assertNotIn(f'id="event-{event["id"]}"'.encode(), client.get(case_url).data)
+            link = urlsplit(parser.href)
+            anchored = client.get(link.path + "?" + link.query)
+            self.assertEqual(anchored.status_code, 200)
+            self.assertIn(f'id="{link.fragment}" tabindex="-1"'.encode(), anchored.data)
+            self.assertIn(b"Newer journal entries", anchored.data)
+            self.assertLessEqual(anchored.data.count(b'class="investigation-event '), JOURNAL_EVENT_PAGE_SIZE)
+            foreign = store.create(owner_user_id="foreign", owner_username="Other operator", title="Private")
+            foreign_note = store.add_note(foreign["id"], "foreign", "Other operator", "Private data")
+            self.assertEqual(client.get(f"{case_url}?include_event={foreign_note['id']}").status_code, 404)
+            self.assertEqual(client.get(f"{case_url}?include_event=missing").status_code, 404)
+            # A legacy retained result without an event ID keeps a usable case link.
+            with app.test_request_context():
+                template = app.jinja_env.from_string(
+                    "{% from 'components/ui.html' import case_recorded_notice %}"
+                    "{{ case_recorded_notice(event) }}"
+                )
+                legacy = template.render(event={"investigation_id": case["id"]})
+                self.assertIn(f'href="{case_url}"', legacy)
+                self.assertIn("Open case journal", legacy)
 
     def test_collected_automation_run_can_be_attached_with_its_portable_zip(self) -> None:
         with tempfile.TemporaryDirectory() as instance:

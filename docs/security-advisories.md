@@ -46,6 +46,30 @@ exposure; this policy change does not patch those installations. Follow the
 [Python migration guide](python-upgrade.md) before updating. CI audits both
 Python 3.11 and 3.13 so the minimum supported branch is covered.
 
+## Reviewed exception for v0.28.0
+
+### Pillow — CVE-2026-137940
+
+Pillow 13.0.0 is affected by the upstream low-severity denial-of-service
+advisory [GHSA-rr9w-vmjp-9cg9](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9).
+Exploitation requires the affected ImageMath arithmetic on a signed-integer
+image. Toolkit's Python source does not import or invoke ImageMath,
+_imagingmath, lambda_eval or unsafe_eval; the installed ReportLab 4.4.9 Python
+sources were also checked for these references. The application does not
+expose arbitrary image-math operations. This is a feature-boundary mitigation,
+not a repair to Pillow, and is not a guarantee against all future dependency
+use. Do not introduce arbitrary user-controlled image math.
+
+The release owner approved publishing v0.28.0 with this specifically
+documented residual risk on December 23, 2026. CI ignores only this advisory
+for the exact v0.28.0 / Pillow 13.0.0 combination, not other Pillow findings.
+The upstream fixed stable artifact was not available at review; monitor the
+[13.1.0 release tracker](https://github.com/python-pillow/Pillow/issues/10276).
+Remove this exception and its CI conditional when a compatible fixed stable
+release is available, regenerate both hash-locked dependency sets and
+provenance, run the full audits and tests, and publish the follow-up patch.
+Do not interpret the exception as a vulnerability-free audit.
+
 ## Release review
 
 For every release:

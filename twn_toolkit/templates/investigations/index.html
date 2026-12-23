@@ -35,7 +35,7 @@
   {% endif %}
 
   {% if not open_investigation or case_error %}
-    <details class="panel investigation-create-panel" {% if not investigations or case_error %}open{% endif %}><summary>Start a new case</summary>
+    <details class="panel investigation-create-panel" {% if not investigations or case_error or request.args.get("new") == "1" %}open{% endif %}><summary>Start a new case</summary>
       {{ section_header("Start a case", "Give the work a durable name before running the first diagnostic.", "New case") }}
       {% if case_error %}<p class="message error" role="alert">{{ case_error }} Your title and starting context are kept below.</p>{% if open_investigation and not open_investigation.can_manage_case %}<p class="field-note">You are a collaborator on the current case; its owner controls closing it. Your new-case draft remains below.</p>{% endif %}{% endif %}
       <form data-unsaved-form data-unsaved-initial="{{ 'true' if case_error else 'false' }}" method="post" action="{{ url_for('create_investigation') }}" class="form-grid investigation-create-form">

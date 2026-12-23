@@ -423,7 +423,7 @@ body {
 .brand-wordmark {
   align-items: baseline;
   display: inline-flex;
-  font-family: var(--ui-font, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-family: var(--ui-mono-font, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: 0.94rem;
   gap: 0.72ch;
   letter-spacing: -0.025em;
@@ -4554,6 +4554,14 @@ body.tool-settings-visible {
   padding: 14px 16px;
 }
 
+/* Deep links resolve to the selected event's journal page. Highlight the exact
+   result and keep native fragment/keyboard focus visible in every palette. */
+.investigation-event:target > article,
+.investigation-event:focus-visible > article {
+  outline: 2px solid var(--depth-primary);
+  outline-offset: 2px;
+}
+
 .investigation-event-head {
   align-items: start;
   display: flex;
@@ -5081,7 +5089,9 @@ body.tool-settings-visible {
     justify-self: start;
   }
 
-  .investigation-inline-stats,
+  .investigation-inline-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .investigation-card-stats,
   .investigation-report-meta,
   .investigation-result-metrics {
@@ -8138,7 +8148,7 @@ button.compact,
   display: flex;
   gap: 28px;
   justify-content: space-between;
-  padding: 4px 2px 20px;
+  padding: 4px 2px 12px;
 }
 
 .workspace-dashboard-title {
@@ -8146,10 +8156,10 @@ button.compact,
 }
 
 .workspace-dashboard-title h1 {
-  font-size: clamp(1.9rem, 3.2vw, 2.8rem);
-  letter-spacing: -0.05em;
-  line-height: 1;
-  margin-bottom: 9px;
+  font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin-bottom: 5px;
 }
 
 .workspace-dashboard-title p {
@@ -8230,8 +8240,20 @@ button.compact,
 .workspace-launch-panel {
   box-shadow: var(--shadow);
   display: grid;
-  gap: 16px;
+  gap: 12px;
   padding: 22px;
+}
+
+.case-tool-launch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 12px;
+}
+.case-tool-launch h2 { margin: 0 0 3px; }
+.case-tool-launch p { color: var(--muted); margin: 0; }
+@media (max-width: 760px) {
+  .case-tool-launch { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 
 .workspace-section-head {
@@ -15828,12 +15850,12 @@ th {
   }
 
   .workspace-dashboard-header {
-    gap: 14px;
-    padding-bottom: 16px;
+    gap: 10px;
+    padding-bottom: 12px;
   }
 
   .workspace-dashboard-title h1 {
-    font-size: 1.85rem;
+    font-size: 1.6rem;
   }
 
   .workspace-window-form,
@@ -19324,7 +19346,7 @@ button.danger:hover {
 .workspace-header-copy {
   align-content: center;
   display: grid;
-  min-height: 92px;
+  min-height: 0;
 }
 
 .workspace-header .eyebrow {
@@ -19332,9 +19354,9 @@ button.danger:hover {
 }
 
 .workspace-header h1 {
-  font-size: clamp(2rem, 4vw, 3.15rem);
-  letter-spacing: -0.055em;
-  line-height: 1;
+  font-size: clamp(1.6rem, 2.6vw, 2.2rem);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
   margin: 0;
 }
 
@@ -19342,7 +19364,7 @@ button.danger:hover {
   color: var(--muted);
   font-size: 1rem;
   line-height: 1.5;
-  margin: 12px 0 0;
+  margin: 6px 0 0;
   max-width: 76ch;
 }
 
@@ -19464,7 +19486,7 @@ button.danger:hover {
   }
 
   .workspace-header h1 {
-    font-size: clamp(1.85rem, 10vw, 2.6rem);
+    font-size: clamp(1.5rem, 6vw, 1.9rem);
   }
 
   .workspace-header-metric {
@@ -19488,6 +19510,14 @@ button.danger:hover {
 
   .workspace-tab:last-child:nth-child(odd) {
     grid-column: 1 / -1;
+  }
+
+  .investigation-detail-page > .workspace-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .investigation-detail-page > .workspace-tabs .workspace-tab:last-child {
+    grid-column: auto;
   }
 }
 

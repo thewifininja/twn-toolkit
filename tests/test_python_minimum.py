@@ -105,3 +105,20 @@ def test_minimum_python_acceptance_and_legacy_bundle_compatibility(tmp_path):
     manifest.pop('minimum_python')
     rewrite_manifest(target, manifest)
     assert bundles.validate_release_bundle(target)['format'] == 1
+
+
+def test_production_format_two_bundle_declares_tested_source_floor(tmp_path):
+    tool = ROOT / 'scripts/build_release_bundle.py'
+    refused = subprocess.run(
+        [sys.executable, str(tool), '--output-dir', str(tmp_path),
+         '--minimum-upgrade-version', '0.24.0'],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert refused.returncode != 0 and 'minimum source version of 0.27.0' in refused.stderr
+    assert not list(tmp_path.glob('*.zip'))
+    subprocess.run([sys.executable, str(tool), '--output-dir', str(tmp_path)],
+                   check=True, capture_output=True, text=True, timeout=30)
+    packaged = next(tmp_path.glob('*.zip'))
+    assert bundles.validate_release_bundle(packaged)['minimum_upgrade_version'] == '0.27.0'
+    with pytest.raises(bundles.UpgradeError, match='requires v0.27.0 or newer'):
+        bundles.validate_release_bundle(packaged, current_version='0.26.2')

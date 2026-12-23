@@ -73,7 +73,11 @@
   <div class="investigation-recorded-notice">
     <span aria-hidden="true">●</span>
     <strong>Recorded in the active case</strong>
-    <a href="{{ url_for('investigation_detail', investigation_id=journal_event.investigation_id) }}">View journal entry</a>
+    {% if journal_event.id %}
+      <a href="{{ url_for('investigation_detail', investigation_id=journal_event.investigation_id, include_event=journal_event.id, _anchor='event-' ~ journal_event.id) }}">View journal entry</a>
+    {% else %}
+      <a href="{{ url_for('investigation_detail', investigation_id=journal_event.investigation_id) }}">Open case journal</a>
+    {% endif %}
   </div>
 {% endif %}
 {%- endmacro %}
@@ -164,4 +168,25 @@ One hostname, IP address, or inclusive IP range per line. Optional names use <co
   <p>{{ succeeded }} succeeded · {{ errors }} reported errors · {{ results | length }} total.</p>
   {% if errors %}<p>Some changes may have reached the appliance even when their response failed. Review each row and check the current appliance state before creating a new preview. Successful changes should not be repeated.</p>{% endif %}
 </div>
+{%- endmacro %}
+
+{% macro workspace_tool_search(label="Find any tool or workflow", placeholder="Find any tool or workflow…") -%}
+    <div class="workspace-tool-search" role="search">
+      <label for="dashboard-tool-search-input">
+        <span class="workspace-tool-search-icon" aria-hidden="true">⌕</span>
+        <span class="sr-only">{{ label }}</span>
+        <input
+          id="dashboard-tool-search-input"
+          type="search"
+          placeholder="{{ placeholder }}"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="{{ label }}"
+          aria-controls="dashboard-tool-search-results"
+        >
+        <span class="workspace-search-hint" aria-hidden="true">Search all tools</span>
+      </label>
+      <div class="workspace-tool-search-results" id="dashboard-tool-search-results" hidden></div>
+      <p class="workspace-tool-search-empty" id="dashboard-tool-search-empty" hidden>No matching tools.</p>
+    </div>
 {%- endmacro %}

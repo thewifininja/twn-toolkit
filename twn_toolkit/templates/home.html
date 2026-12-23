@@ -1,26 +1,28 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import empty_state %}
+{% from "components/ui.html" import empty_state, workspace_tool_search %}
 
 {% block content %}
 <div class="workspace-dashboard">
   <header class="workspace-dashboard-header">
     <div class="workspace-dashboard-title">
       <span class="eyebrow">Operator workspace</span>
-      <h1>Ready when you are, {{ current_user.username }}</h1>
-      <p>Launch a tool, check what is still running, or pick up where the team left off.</p>
+      <h1>Dashboard</h1>
+      <p>Ready when you are, {{ current_user.username }}. Find a tool or pick up where you left off.</p>
     </div>
+    {% if investigation_access and not selected_execution_agent and not active_investigation %}
+      <a class="button-link" href="{{ url_for('investigations', new=1) }}">Start a case</a>
+    {% endif %}
   </header>
 
   <section class="workspace-launch-panel" aria-labelledby="quick-launch-title">
     <div class="workspace-section-head">
       <div>
-        <span class="eyebrow">Start here</span>
         <h2 id="quick-launch-title">Quick launch</h2>
         <p>
           {% if quick_tools_are_suggestions %}
-            A few useful starting points. Star any tool to make this space yours.
+            Star a tool to keep it here.
           {% else %}
-            Your favorite tools, ready without another trip through navigation.
+            Your favorite tools.
           {% endif %}
         </p>
       </div>
@@ -31,24 +33,7 @@
       {% endif %}
     </div>
 
-    <div class="workspace-tool-search" role="search">
-      <label for="dashboard-tool-search-input">
-        <span class="workspace-tool-search-icon" aria-hidden="true">⌕</span>
-        <span class="sr-only">Find a toolkit tool</span>
-        <input
-          id="dashboard-tool-search-input"
-          type="search"
-          placeholder="Find any tool or workflow…"
-          autocomplete="off"
-          spellcheck="false"
-          aria-label="Find any tool or workflow"
-          aria-controls="dashboard-tool-search-results"
-        >
-        <span class="workspace-search-hint" aria-hidden="true">Search all tools</span>
-      </label>
-      <div class="workspace-tool-search-results" id="dashboard-tool-search-results" hidden></div>
-      <p class="workspace-tool-search-empty" id="dashboard-tool-search-empty" hidden>No matching tools.</p>
-    </div>
+    {{ workspace_tool_search() }}
 
     {% if quick_tools %}
       <div class="workspace-quick-grid">
@@ -156,7 +141,6 @@
     <section class="workspace-overview-panel workspace-recent-panel" aria-labelledby="recent-activity-title">
       <div class="workspace-section-head">
         <div>
-          <span class="eyebrow">Pick up where you left off</span>
           <h2 id="recent-activity-title">Recent activity</h2>
           <p>
             {% if dashboard.recent %}
@@ -218,7 +202,6 @@
     <section class="workspace-overview-panel workspace-snapshot-panel" aria-labelledby="activity-snapshot-title">
       <div class="workspace-section-head">
         <div>
-          <span class="eyebrow">At a glance</span>
           <h2 id="activity-snapshot-title">Activity snapshot</h2>
           <p>Your first four visible metrics for {{ dashboard.window.range_label|lower }}.</p>
         </div>

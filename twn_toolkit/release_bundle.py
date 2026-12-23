@@ -14,6 +14,8 @@ from typing import Any
 
 UPGRADE_FORMAT = 2
 MINIMUM_PYTHON = "3.11"
+# First stable format-1 installation rehearsed upgrading to format 2.
+MINIMUM_FORMAT2_SOURCE_VERSION = "0.27.0"
 PRODUCT_ID = "twn-toolkit"
 MAX_BUNDLE_BYTES = 256 * 1024 * 1024
 MAX_EXPANDED_BYTES = 512 * 1024 * 1024

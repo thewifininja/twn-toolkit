@@ -71,15 +71,45 @@ def test_trickle_is_interrupted_and_post_is_not_retried(endpoint, path, monkeypa
         return child
 
     monkeypatch.setattr(subprocess, 'Popen', launch)
+    # The production budget includes a fresh interpreter and imports. Give
+    # slower hosted runners enough time to reach the real trickling endpoint;
+    # still require exactly one POST and interruption within the same budget.
+    budget = 5
     started = time.monotonic()
     with pytest.raises(ToolInputError, match='may have executed'):
-        send_api_request('POST', base + path, body='one operation', timeout=1)
-    assert time.monotonic() - started < 3
+        send_api_request('POST', base + path, body='one operation', timeout=budget)
+    assert time.monotonic() - started < budget + 2
     assert seen == [('POST', path)]
+    assert len(children) == 1
     assert children[0].poll() is not None
     assert children[0].stdout.closed
     assert finished.wait(2), 'timed-out socket remained open'
-    assert send_api_request('GET', base + '/ok', timeout=3)['body'] == 'OK'
+    assert send_api_request('GET', base + '/ok', timeout=budget)['body'] == 'OK'
+
+
+def test_deadline_includes_slow_child_startup_without_retry(endpoint, monkeypatch):
+    base, seen, _ = endpoint
+    original = subprocess.Popen
+    children = []
+
+    def launch(args, **kwargs):
+        # Deliberately hold the fresh child before it can import the worker
+        # or touch a socket. The timeout must still include this startup.
+        code = ('import time; time.sleep(60); '
+                'from twn_toolkit.api_request_worker import main; main()')
+        child = original([args[0], '-c', code], **kwargs)
+        children.append(child)
+        return child
+
+    monkeypatch.setattr(subprocess, 'Popen', launch)
+    started = time.monotonic()
+    with pytest.raises(ToolInputError, match='may have executed'):
+        send_api_request('POST', base + '/ok', body='one operation', timeout=1)
+    assert time.monotonic() - started < 3
+    assert seen == []
+    assert len(children) == 1
+    assert children[0].poll() is not None
+    assert children[0].stdout.closed
 
 
 def test_response_cap_and_source_checkout_with_other_cwd(endpoint, monkeypatch, tmp_path):

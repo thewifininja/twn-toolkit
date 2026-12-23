@@ -5,6 +5,18 @@ test, saved device profiles, a working automation, local file services, and
 basic administration. The searchable **Help** page inside the toolkit contains
 the full field guide and release notes.
 
+## Upgrading to v0.28.0
+
+Do not install a development checkout in place of a published stable release.
+This version requires Python 3.11+ and bundle format 2. Existing format-1
+installations use the verified [runtime migration tool](docs/python-upgrade.md),
+which handles the intermediate stable release automatically for v0.11.0 and newer
+from the official release assets. Finish jobs and live sessions,
+save drafts, rehearse recovery, and retain the original interpreter and recovery
+point. Upgrade each Mainframe/Agent independently. See the
+[release checklist](docs/release-0.28.0-checklist.md) for validation and limitations.
+Note the [known Pillow advisory](docs/security-advisories.md#pillow--cve-2026-137940).
+
 ## Upgrading to v0.27.0
 
 Save unsaved library drafts, finish active jobs and terminal sessions, then use the
@@ -239,14 +251,15 @@ unconfirmed outcome before rerunning commands.
 
 ## Start a troubleshooting case
 
-1. Open **Investigations** and enter a concise title plus the situation already
-   known.
-2. Select **Open case**. A recording banner remains visible as you move
-   through the toolkit.
+1. Select **Start a case** on the dashboard (or open **Investigations**) and
+   enter a concise title plus the situation already known.
+2. Select **Open case**. The journal provides a **Run a tool** search, and a
+   recording banner follows you on tool pages.
 3. Use **Add note** in the recording banner for quick context, or open the
    journal for the complete case workspace. The owner can add collaborators so
    multiple operators can contribute to the same open case.
-4. Run finite diagnostics or start a supported long-running Ping, SNMP
+4. Find a tool from the journal using common terms and Enter, or use the
+   sidebar. Run finite diagnostics or start a supported long-running Ping, SNMP
    bandwidth, packet-capture, iPerf3, or Remote Terminal session. The toolkit
    records structured results or lifecycle boundaries plus bounded evidence.
    Use **Pause recording** when new tool runs should not attach automatically;

@@ -192,5 +192,6 @@ def register_speed_test_routes(tools_bp: Blueprint) -> None:
                 "investigation_id": (
                     journal_event.get("investigation_id") if journal_event else None
                 ),
+                "journal_event_id": journal_event.get("id") if journal_event else None,
             }
         )
