@@ -73,7 +73,11 @@
   <div class="investigation-recorded-notice">
     <span aria-hidden="true">●</span>
     <strong>Recorded in the active case</strong>
-    <a href="{{ url_for('investigation_detail', investigation_id=journal_event.investigation_id) }}">View journal entry</a>
+    {% if journal_event.id %}
+      <a href="{{ url_for('investigation_detail', investigation_id=journal_event.investigation_id, include_event=journal_event.id, _anchor='event-' ~ journal_event.id) }}">View journal entry</a>
+    {% else %}
+      <a href="{{ url_for('investigation_detail', investigation_id=journal_event.investigation_id) }}">Open case journal</a>
+    {% endif %}
   </div>
 {% endif %}
 {%- endmacro %}
