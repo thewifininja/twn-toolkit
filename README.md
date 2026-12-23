@@ -13,9 +13,9 @@ conditions, response pipelines, retained output, access control, and an
 operational dashboard—without requiring a separate database server or cloud
 service.
 
-Proposed release: **v0.28.0** (unreleased candidate)
+Current release: **v0.28.0**
 
-The next stable release focuses on safer migration, continuity for diagnostic
+This release focuses on safer migration, continuity for diagnostic
 runs and terminal sessions, and a more readable workspace. Start an investigation
 from Dashboard, find a tool from the recording journal, and return directly to
 the exact result. Python 3.11+ is now required; existing format-1 installations
@@ -54,7 +54,12 @@ The v0.28.0 format-2 bundle requires a v0.27.0 source installation or newer.
 The standalone migration tool automatically plans and executes the supported
 intermediate upgrades for v0.11.0 and newer; older installations need one
 conventional step first. See the [migration guide](docs/python-upgrade.md).
-[Proposed release scope and gates](docs/release-0.28.0-checklist.md).
+[Release scope and validation](docs/release-0.28.0-checklist.md).
+
+**Known dependency advisory:** Pillow 13.0.0 remains affected by the low-severity
+CVE-2026-137940 ImageMath denial-of-service issue. Toolkit does not expose the
+affected operation. See [the reviewed exception](docs/security-advisories.md#pillow--cve-2026-137940)
+and planned patch; this release does not fix the upstream vulnerability.
 
 > [!CAUTION]
 > This software can send packets, test credentials, change managed devices,

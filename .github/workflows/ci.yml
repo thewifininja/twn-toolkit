@@ -99,9 +99,19 @@ jobs:
       - name: Audit pinned dependencies
         run: |
           python -m pip install pip-audit==2.10.1
+          # Only the reviewed v0.28.0 / Pillow 13.0.0 combination qualifies.
+          # Remove when the patched dependency is locked; see security-advisories.md.
+          pillow_exception=()
+          if grep -Fxq 'APP_VERSION = "0.28.0"' twn_toolkit/version.py &&
+             grep -Fxq 'pillow==13.0.0' requirements.in &&
+             grep -Fxq 'pillow==13.0.0 \' requirements-dev.txt; then
+            echo "Applying reviewed v0.28.0 exception for CVE-2026-137940"
+            pillow_exception=(--ignore-vuln CVE-2026-137940)
+          fi
           python -m pip_audit -r requirements-dev.txt \
             --ignore-vuln PYSEC-2026-2858 \
-            --ignore-vuln GHSA-cq46-m9x9-j8w2
+            --ignore-vuln GHSA-cq46-m9x9-j8w2 \
+            "${pillow_exception[@]}"
 
   arch:
     name: Arch Linux / current Python

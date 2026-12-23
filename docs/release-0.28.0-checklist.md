@@ -1,9 +1,9 @@
-# Proposed v0.28.0 stable release checklist
+# v0.28.0 stable release checklist
 
-Unreleased preparation branch. No publication date, release tag, deployment,
-or security exception is implied. Freeze feature scope; include the mainline
+Release preparation approved December 23, 2026. Scope is frozen: mainline
 work since v0.27.0, approved workspace refresh PR #322, exact journal-result
-navigation PR #323, and the necessary upstream dependency security fix only.
+navigation PR #323, and verified migration improvements. No live deployment
+is implied. The owner approved the specific Pillow exception below.
 Exclude the separate experimental Remote Web pilot. Follow
 [release process](../CONTRIBUTING.md#releases) and
 [audit follow-up gates](audit-follow-up-gates.md).
@@ -11,8 +11,7 @@ Exclude the separate experimental Remote Web pilot. Follow
 ## Scope and compatibility
 
 - [x] Consolidated release notes, README, Quick Start and version assertions in a
-  reversible preparation branch. Use the actual publication date and replace the
-  unreleased-candidate language when preparing the final tag.
+  reversible preparation branch; finalize metadata for December 23, 2026.
 - [x] Python floor 3.11; format-2 bundle/updater transition and standalone
   migration tool preserve the old environment and matched recovery point.
   Direct format-2 transition remains v0.27.0; the standalone migration tool
@@ -28,12 +27,12 @@ Exclude the separate experimental Remote Web pilot. Follow
 - [x] Preserve operator drafts, Bulk SSH review, diagnostic continuity, terminal
   recovery, transfer outcome evidence, Agent heartbeat renewal and lifecycle
   fixes already on main.
-- [ ] Confirm Pillow advisory CVE-2026-137940 has a published stable fixed PyPI
-  release (vendor identifies 13.1.0; unavailable when preparation began,
-  [targeted for January 2, 2027](https://github.com/python-pillow/Pillow/issues/10276), not guaranteed).
-  Update explicit pin and regenerate both hash locks and provenance with pinned
-  uv. Require dependency audits to pass; no new ignore entry or pre-release
-  substitution. The affected ImageMath operation is not invoked by Toolkit.
+- [x] Reviewed and owner-approved narrow exception for Pillow 13.0.0
+  CVE-2026-137940: affected ImageMath operation not exposed. Native Intel
+  and ARM tests passed with unchanged lock. Fixed stable artifacts unavailable
+  at review; a follow-up patch will remove the exception and regenerate both
+  hash locks after upstream publication. See [security advisories](security-advisories.md).
+  The underlying dependency remains vulnerable.
 - [x] Real disposable 0.27.0 Python 3.10.18 → 0.28.0 Python 3.12.3 migration
   with historical v0.9.1 fixture data, real hash-verified package install,
   live loopback web/scheduler/supervisor, and ordinary CLI rollback.
@@ -46,7 +45,7 @@ Exclude the separate experimental Remote Web pilot. Follow
   passed 69 focused migration/upgrade/version tests. Re-ran the actual 0.27.0
   Python 3.10 to 0.28.0 Python 3.12 upgrade using the corrected archive and
   verified the same restored records and healthy processes. Repeat full suite
-  and upgrade/recovery rehearsal on the final security-fixed candidate.
+  and upgrade/recovery rehearsal on the final release candidate.
 - [x] Automated bridge planner verifies every asset before changes. Actual
   published v0.19.3 and v0.27.0 format-1 assets and checksums verified. Real
   disposable v0.24.0 Python 3.10 → published v0.27.0 → candidate v0.28.0
@@ -65,7 +64,7 @@ Exclude the separate experimental Remote Web pilot. Follow
   then passed v0.24.0 → published v0.27.0 → candidate v0.28.0/Python 3.12.3,
   with 17 databases and healthy services. 71 focused tests passed (runtime,
   upgrade compatibility/manager, version, and migration snapshot safety).
-  Repeat on the final security-fixed release package.
+  Repeat on the final release package.
 - [ ] Historical second rollback v0.27.0 → v0.24.0 further acceptance:
   restored original code/runtime/data, but the v0.24.0 Gunicorn startup had
   a preexisting SQLite WAL-mode lock race and reported health failure. A
@@ -79,7 +78,7 @@ Exclude the separate experimental Remote Web pilot. Follow
 - [ ] Verify version is newer than all installed numeric pilot versions and
   stable published versions; do not install this candidate as a numeric beta.
 
-## Evidence before final dependency upgrade
+## Functional and compatibility evidence
 
 - [x] Historical merged reliability/navigation drafts each passed all eight CI
   jobs before the newly published dependency advisory.
@@ -96,32 +95,27 @@ Exclude the separate experimental Remote Web pilot. Follow
   against v0.27.0 and exact source hashes, plus both whole-file checksums;
   standalone migration bootstrap --help works on Python 3.10 and 3.12.
   No production traffic or live service changes. Repeat in a fresh environment
-  with final fixed dependency lock and final publication metadata.
-- [ ] macOS candidate validation: GitHub cancelled the original ARM runners
-  before runner assignment due to capacity. An independent macOS 15.8.3 Intel
-  run of exact candidate ea84409 executed the full suite: 2,707 passed,
-  485 subtests passed, one skipped and one API deadline test failed because
-  its one-second budget expired before the server observed the POST. Source
-  behavior intentionally includes interpreter startup in the request deadline;
-  the test incorrectly assumed the request must have reached the server.
-  Separate pre-request expiry and in-flight trickling cases, preserve the
-  one-second startup budget test and assert exactly one child/no retry. A
-  five-second test-only in-flight budget allows slow runner startup; no
-  production timeout behavior changes. Local loopback API, network and
-  diagnostic regression suite: 68 tests and six subtests passed. Re-run exact corrected candidate on
-  native macOS and track ARM availability separately.
+  with final release metadata and reviewed advisory exception.
+- [x] Native macOS validation after correcting the test-only API worker
+  startup and in-flight deadline scenarios: [Intel macOS 15.8.3 / Python 3.13.17](https://github.com/thewifininja/twn-toolkit/actions/runs/51343034857/job/158618916790)
+  and [Apple Silicon macOS 26 / Python 3.13.17](https://github.com/thewifininja/twn-toolkit/actions/runs/51343042983/job/158728417275)
+  each passed 2,709 tests and 485 subtests, one skip, zero failures, candidate
+  0a43b6c (ARM PR merge ref a52eee9). The Intel skip is Linux-only peer
+  credentials. All other functional/repository/migration checks passed.
+  Earlier ARM cancellations were GitHub runner capacity gaps, not test failures.
 - [ ] Physical appliance, Agent lifecycle, service installation and real fleet
   smoke tests as applicable. Record what has and has not been verified.
 
 ## Release gates (pending; no shortcuts)
 
-- [ ] Review individual UI and workflow PRs, resolve dependency audit, and
-  require cross-platform CI on each exact head. Merge through reviewed PRs.
-- [ ] Finalize dependency locks, publication date, and release preparation on
+- [ ] Review consolidated PR #324 and require cross-platform CI with the
+  documented exact advisory exception. Merge through the reviewed PR.
+- [ ] Finalize unchanged dependency locks, publication date, and release preparation on
   the reviewed source; run full tests from a fresh hash-locked environment.
 - [ ] Build and verify exact upgrade ZIP, SHA256, standalone migrator and its
   checksum; rehearse supported upgrade/recovery in a disposable instance.
-- [ ] All Ubuntu, Arch, macOS, repository, dependency and migration jobs pass.
+- [ ] All Ubuntu, Arch, macOS, repository, dependency and migration jobs pass;
+  dependency audit includes only the documented reviewed exceptions.
 - [ ] Merge reviewed release preparation; merged-main CI passes, source matches
   reviewed candidate.
 - [ ] Create one matching annotated v0.28.0 tag; tag CI passes; publish GitHub

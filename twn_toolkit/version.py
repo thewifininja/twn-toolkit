@@ -3,7 +3,7 @@ APP_VERSION = "0.28.0"
 RELEASE_NOTES = (
     {
         "version": "0.28.0",
-        "date": "Unreleased candidate",
+        "date": "2026-12-23",
         "title": "More reliable diagnostics and a clearer workspace",
         "summary": "Find tools more easily, keep troubleshooting context, recover interrupted work, and upgrade with safer runtime and database safeguards.",
         "groups": (
@@ -25,6 +25,7 @@ RELEASE_NOTES = (
                 "Keep Automation screens available when interface discovery is denied; capture checks still fail closed. Warn about stalled local distributed-worker progress without interrupting active jobs.",
                 "Renew Agent client certificates on authenticated heartbeats, strengthen lifecycle locking, and distinguish incomplete Agent reports from GUI protocol mismatches.",
                 "Update dependency pins and redirect/error handling for security and compatibility. Save drafts and finish live jobs and terminal sessions before upgrading; upgrade each host separately.",
+                "Known upstream Pillow 13.0.0 low-severity ImageMath denial-of-service advisory CVE-2026-137940: Toolkit does not expose the affected operation. The dependency remains affected; a follow-up patch is planned once fixed stable artifacts are available.",
                 "The experimental Remote Web pilot and further experimental hardening remain outside this stable release.",
             )},
         ),

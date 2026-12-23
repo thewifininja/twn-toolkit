@@ -5,16 +5,17 @@ test, saved device profiles, a working automation, local file services, and
 basic administration. The searchable **Help** page inside the toolkit contains
 the full field guide and release notes.
 
-## Preparing to upgrade to v0.28.0 (unreleased candidate)
+## Upgrading to v0.28.0
 
 Do not install a development checkout in place of a published stable release.
 This version requires Python 3.11+ and bundle format 2. Existing format-1
 installations use the verified [runtime migration tool](docs/python-upgrade.md),
 which handles the intermediate stable release automatically for v0.11.0 and newer
-from the official release assets once published. Finish jobs and live sessions,
+from the official release assets. Finish jobs and live sessions,
 save drafts, rehearse recovery, and retain the original interpreter and recovery
 point. Upgrade each Mainframe/Agent independently. See the
-[release checklist](docs/release-0.28.0-checklist.md) for pending gates.
+[release checklist](docs/release-0.28.0-checklist.md) for validation and limitations.
+Note the [known Pillow advisory](docs/security-advisories.md#pillow--cve-2026-137940).
 
 ## Upgrading to v0.27.0
 
