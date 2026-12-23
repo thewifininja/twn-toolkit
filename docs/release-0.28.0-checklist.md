@@ -97,6 +97,19 @@ Exclude the separate experimental Remote Web pilot. Follow
   standalone migration bootstrap --help works on Python 3.10 and 3.12.
   No production traffic or live service changes. Repeat in a fresh environment
   with final fixed dependency lock and final publication metadata.
+- [ ] macOS candidate validation: GitHub cancelled the original ARM runners
+  before runner assignment due to capacity. An independent macOS 15.8.3 Intel
+  run of exact candidate ea84409 executed the full suite: 2,707 passed,
+  485 subtests passed, one skipped and one API deadline test failed because
+  its one-second budget expired before the server observed the POST. Source
+  behavior intentionally includes interpreter startup in the request deadline;
+  the test incorrectly assumed the request must have reached the server.
+  Separate pre-request expiry and in-flight trickling cases, preserve the
+  one-second startup budget test and assert exactly one child/no retry. A
+  five-second test-only in-flight budget allows slow runner startup; no
+  production timeout behavior changes. Local loopback API, network and
+  diagnostic regression suite: 68 tests and six subtests passed. Re-run exact corrected candidate on
+  native macOS and track ARM availability separately.
 - [ ] Physical appliance, Agent lifecycle, service installation and real fleet
   smoke tests as applicable. Record what has and has not been verified.
 
