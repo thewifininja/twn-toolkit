@@ -1,4 +1,4 @@
-name: macOS 0.28.0 candidate diagnostic
+name: macOS 0.28.0 Intel candidate diagnostic
 
 on:
   push:
@@ -10,8 +10,8 @@ permissions:
 
 jobs:
   macos-candidate:
-    name: macos-15 arm64 / Python 3.13 / exact 0.28.0 candidate
-    runs-on: macos-15
+    name: macos-15-intel x86_64 / Python 3.13 / exact 0.28.0 candidate
+    runs-on: macos-15-intel
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -22,7 +22,7 @@ jobs:
       - name: Confirm exact candidate and runner
         run: |
           test "$(git rev-parse HEAD)" = ea84409855b705c36df51ff84f82d6248bdee79c
-          test "$(uname -m)" = arm64
+          test "$(uname -m)" = x86_64
           sw_vers
           uname -m
 
