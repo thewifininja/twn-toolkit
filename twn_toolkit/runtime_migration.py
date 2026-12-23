@@ -18,6 +18,7 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 import uuid
@@ -249,12 +250,16 @@ def migration_lock(root: Path, identifier: str, *, recover=False):
                 sync_directory(workspace)
 
 
-def installed_source_version(root: Path) -> str:
+def read_installed_version(root: Path) -> str:
     source = (root / 'twn_toolkit/version.py').read_text()
     match = re.search(r'^APP_VERSION\s*=\s*["\']([^"\']+)["\']', source, re.M)
     if not match:
         raise UpgradeError('The installed version could not be identified.')
-    version = match[1]
+    return match[1]
+
+
+def installed_source_version(root: Path) -> str:
+    version = read_installed_version(root)
     if parse_version(version) < parse_version(MINIMUM_FORMAT2_SOURCE_VERSION):
         raise UpgradeError(
             f'This runtime migration requires v{MINIMUM_FORMAT2_SOURCE_VERSION} or newer. '
@@ -262,6 +267,139 @@ def installed_source_version(root: Path) -> str:
             'and documented intermediate steps first. No installed files or services were changed.'
         )
     return version
+
+
+FIRST_UPDATER_VERSION = '0.11.0'
+SERVICE_BRIDGE_VERSION = '0.19.3'
+
+
+def upgrade_route(source: str, target: str) -> list[str]:
+    """Only use published stable bridge versions with known updater support."""
+    current, requested = parse_version(source), parse_version(target)
+    if requested <= current or requested <= parse_version(MINIMUM_FORMAT2_SOURCE_VERSION):
+        raise UpgradeError('Choose a format-2 release newer than the installed toolkit and the bridge.')
+    if current < parse_version(FIRST_UPDATER_VERSION):
+        raise UpgradeError(
+            f'v{source} predates the supported recovery-point updater. '
+            f'Complete the one-time conventional upgrade to v{FIRST_UPDATER_VERSION} '
+            'using the documented upgrade guide, then rerun this tool. '
+            'No installed files or services were changed.'
+        )
+    route = []
+    if current in (parse_version('0.19.0'), parse_version('0.19.1')):
+        route.append(SERVICE_BRIDGE_VERSION)
+    if current < parse_version(MINIMUM_FORMAT2_SOURCE_VERSION):
+        route.append(MINIMUM_FORMAT2_SOURCE_VERSION)
+    return route + [target]
+
+
+@contextmanager
+def chain_lock(root: Path):
+    """Serialize this orchestrator without stealing the old updater's own lock."""
+    workspace = root / '.twn-upgrades'
+    workspace.mkdir(mode=0o700, exist_ok=True)
+    workspace.chmod(0o700)
+    fd = os.open(workspace / 'chain.guard', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'r+') as guard:
+        try:
+            fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise UpgradeError('Another staged upgrade plan is already running.') from exc
+        if (workspace / 'operation.lock').exists():
+            raise UpgradeError('An upgrade or recovery is already active. Inspect its status before retrying.')
+        yield
+
+
+def legacy_idle(root: Path) -> None:
+    """Read known historical durable job tables without importing newer code.
+
+    Older releases do not contain setup_executor.ensure_idle. A missing DB
+    means that historical feature has no persisted jobs. An unfamiliar or
+    unreadable existing table must fail closed.
+    """
+    checks = (
+        ('diagnostic_jobs', 'diagnostic_jobs', "state IN ('queued','running','cancel_requested') OR token != ''"),
+        ('remote_sessions', 'remote_sessions', "state IN ('connecting','running')"),
+        ('distributed_jobs', 'distributed_jobs', "state IN ('queued','claimed','running','cancel_requested')"),
+    )
+    for filename, table, predicate in checks:
+        path = root / 'instance' / (filename + '.sqlite3')
+        if path.exists():
+            try:
+                with sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=1) as db:
+                    if db.execute(f'SELECT 1 FROM {table} WHERE {predicate} LIMIT 1').fetchone():
+                        raise UpgradeError('Active jobs or terminals exist. Finish work before starting the upgrade plan.')
+            except sqlite3.Error as exc:
+                raise UpgradeError('The historical job state could not be verified. No further upgrade hop was started.') from exc
+
+
+def verify_hop(bundle: Path, checksum: str, source: str, target: str, *, final=False) -> None:
+    verify_checksum(bundle, checksum)
+    manifest = validate_release_bundle(bundle, current_version=source, check_python=False)
+    if manifest['version'] != target or manifest['format'] != (2 if final else 1):
+        raise UpgradeError(f'The verified bundle does not match the planned v{target} hop.')
+    if final and manifest.get('minimum_python') != '3.11':
+        raise UpgradeError('The final hop must be a Python-3.11 format-2 release.')
+
+
+def local_bridge(directory: Path, version: str) -> tuple[Path, str]:
+    name = f'twn-toolkit-v{version}.zip'
+    bundle = directory / name
+    checksum_file = directory / (name + '.sha256')
+    if not bundle.is_file() or not checksum_file.is_file():
+        raise UpgradeError(f'The offline bridge directory is missing v{version} bundle or checksum.')
+    with checksum_file.open('r', encoding='ascii') as handle:
+        words = handle.read(4096).split()
+    if not words:
+        raise UpgradeError(f'The offline v{version} bridge checksum is empty.')
+    return bundle, words[0]
+
+
+def run_bridge(root: Path, bundle: Path, checksum: str, source: str, target: str) -> None:
+    workspace = root / '.twn-upgrades'
+    if read_installed_version(root) != source or (workspace / 'operation.lock').exists():
+        raise UpgradeError('The installed state changed during planning. Inspect its status and rerun the plan.')
+    verify_hop(bundle, checksum, source, target)
+    # Supported legacy CLI owns the operation lock, snapshot, restart, and rollback.
+    legacy_idle(root)
+    status_path = workspace / 'status.json'
+    previous_id = json.loads(status_path.read_text()).get('id') if status_path.exists() else None
+    print(f'Upgrading v{source} → v{target} using its verified stable recovery-point updater.', flush=True)
+    try:
+        result = run([root / 'twn', 'upgrade', '--bundle', bundle, '--yes'], cwd=root, quiet=True, timeout=3600)
+    except subprocess.TimeoutExpired as exc:
+        raise UpgradeError('The intermediate updater did not finish waiting. It may still be working; inspect upgrade-status before retrying.') from exc
+    if result.returncode:
+        raise UpgradeError(f'The v{target} intermediate updater did not succeed. Stop here and inspect ./twn upgrade-status and recovery points.')
+    # Older CLI returns immediately on its terminal status, just before the
+    # background worker removes the lock and (on managed hosts) reloads the
+    # service launcher. Wait for that boundary; never remove the lock ourselves.
+    deadline = time.monotonic() + 60
+    while (workspace / 'operation.lock').exists() and time.monotonic() < deadline:
+        time.sleep(0.5)
+    status = json.loads(status_path.read_text())
+    backup_id = str(status.get('backup_id', ''))
+    if (
+        status.get('id') in (None, previous_id) or status.get('state') != 'succeeded'
+        or status.get('from_version') != source or status.get('target_version') != target
+        or read_installed_version(root) != target or (workspace / 'operation.lock').exists()
+        or not re.fullmatch(r'[a-zA-Z0-9_-]+', backup_id)
+        or not (workspace / 'backups' / backup_id / 'metadata.json').is_file()
+        or status.get('error')
+    ):
+        raise UpgradeError('The intermediate version or successful recovery point could not be confirmed. No further hop was started.')
+    # The previous updater validates before declaring success. Confirm the
+    # finished launcher is still healthy before starting another restart.
+    deadline = time.monotonic() + 90
+    while True:
+        started = run([root / 'twn', 'status'], cwd=root, timeout=30)
+        state = (started.stdout + started.stderr).lower()
+        if started.returncode == 0 and 'not running' not in state:
+            break
+        if time.monotonic() >= deadline:
+            raise UpgradeError('The intermediate toolkit could not confirm running services. Stop here and inspect its recovery point.')
+        time.sleep(1)
+    print(f'Verified v{target}; recovery point {backup_id} retained.', flush=True)
 
 
 def ensure_idle(root: Path) -> None:
@@ -504,10 +642,13 @@ def download_release(destination: Path, version: str) -> tuple[Path, str]:
     name = 'twn-toolkit-v' + version + '.zip'
     assets = {item['name']: item.get('browser_download_url', '') for item in release.get('assets', [])}
     for asset_name in (name, name + '.sha256'):
-        if not assets.get(asset_name, '').startswith('https://github.com/thewifininja/twn-toolkit/releases/download/'):
+        if assets.get(asset_name, '') != f'https://github.com/thewifininja/twn-toolkit/releases/download/v{version}/{asset_name}':
             raise UpgradeError('The release is missing its official verified bundle assets.')
     with urllib.request.urlopen(assets[name + '.sha256'], timeout=30) as response:
-        checksum = response.read(4096).decode('ascii').split()[0]
+        words = response.read(4096).decode('ascii').split()
+        if not words:
+            raise UpgradeError('The published release checksum is empty.')
+        checksum = words[0]
     bundle = destination / name
     with urllib.request.urlopen(assets[name], timeout=30) as response, bundle.open('wb') as output:
         size = 0
@@ -526,6 +667,8 @@ def main(argv=None) -> int:
     parser.add_argument('--version', help='Exact reviewed stable release version')
     parser.add_argument('--bundle', type=Path)
     parser.add_argument('--sha256', help='Published checksum for a local bundle')
+    parser.add_argument('--plan', action='store_true', help='Show the supported upgrade path without downloading or changing anything')
+    parser.add_argument('--bridge-dir', type=Path, help='Optional offline directory containing official intermediate ZIPs and checksums')
     parser.add_argument('--python', help='Installed Python 3.11+ executable; otherwise discovered automatically')
     parser.add_argument('--yes', action='store_true')
     parser.add_argument('--recover', type=Path, metavar='JOURNAL')
@@ -561,39 +704,69 @@ def main(argv=None) -> int:
         args.version = args.version.removeprefix('v')
         parse_version(args.version)
         check_root(root)
-        installed_source_version(root)
+        source = read_installed_version(root)
+        route = upgrade_route(source, args.version)
+        print('Upgrade path: ' + ' → '.join('v' + part for part in [source, *route]), flush=True)
+        if args.plan:
+            return 0
         python = choose_python(args.python)
-        ensure_idle(root)
+        if len(route) > 1:
+            if python_version(root / '.venv/bin/python') < (3, 10):
+                raise UpgradeError('The intermediate stable release requires an existing Python 3.10+ runtime. No upgrade was started.')
+            legacy_idle(root)
+        else:
+            ensure_idle(root)
         if not args.yes:
-            if not sys.stdin.isatty() or input('Stage the verified release, stop services, back up, and migrate this installation? [y/N] ').lower() not in {'y', 'yes'}:
+            if not sys.stdin.isatty() or input('Download and verify all releases, then back up and upgrade each step? Finish live work first. [y/N] ').lower() not in {'y', 'yes'}:
                 raise UpgradeError('Migration cancelled; rerun with --yes only after reviewing the maintenance window.')
         identifier = uuid.uuid4().hex
-        workspace = root / '.twn-upgrades'
-        workspace.mkdir(mode=0o700, exist_ok=True)
-        if args.bundle:
-            if not args.sha256:
-                raise UpgradeError('A local bundle requires its published --sha256 checksum.')
-            bundle, checksum = args.bundle.resolve(), args.sha256
-        else:
-            bundle, checksum = download_release(workspace, args.version)
-        # Publish the private journal before claiming operation.lock: every
-        # subsequent interruption has a discoverable, recoverable owner record.
-        journal = stage(root, bundle, checksum, python, identifier, initialize_only=True)
-        _, plan = load_plan(journal)
-        if plan['version'] != args.version:
-            save_state(journal, plan, 'failed')
-            raise UpgradeError('The selected version does not match the bundle.')
-        with migration_lock(root, identifier):
-            try:
+        # Verify the complete sequence before launching the first mutating hop.
+        # A temporary directory keeps unverified downloads out of the installation.
+        with tempfile.TemporaryDirectory(prefix='twn-upgrade-plan-') as scratch:
+            destination = Path(scratch).resolve()
+            if destination.is_relative_to(root):
+                raise UpgradeError('Choose a temporary directory outside the installation before running the upgrade plan.')
+            bridges = []
+            previous = source
+            for version in route[:-1]:
+                bundle, checksum = (local_bridge(args.bridge_dir.resolve(), version)
+                                    if args.bridge_dir else download_release(destination, version))
+                verify_hop(bundle, checksum, previous, version)
+                bridges.append((bundle, checksum, previous, version))
+                previous = version
+            if args.bundle:
+                if not args.sha256:
+                    raise UpgradeError('A local bundle requires its published --sha256 checksum.')
+                bundle, checksum = args.bundle.resolve(), args.sha256
+            else:
+                bundle, checksum = download_release(destination, args.version)
+            verify_hop(bundle, checksum, previous, args.version, final=True)
+            with chain_lock(root):
+                if read_installed_version(root) != source:
+                    raise UpgradeError('The installed version changed while planning. Rerun the tool.')
+                for bridge in bridges:
+                    run_bridge(root, *bridge)
                 ensure_idle(root)
-                finish_staging(journal, python)
-            except Exception:
+                # The journal retains its own verified bundle and recovery worker.
+                journal = stage(root, bundle, checksum, python, identifier, initialize_only=True)
                 _, plan = load_plan(journal)
-                if plan['state'] == 'staging':
+                if plan['version'] != args.version:
                     save_state(journal, plan, 'failed')
-                raise
-            print('Staged and checked the new runtime. Switching through the isolated migration worker.', flush=True)
-            os.execve(str(journal / 'venv/bin/python'), [str(journal / 'venv/bin/python'), str(journal / 'migrate.pyz'), '--prepared', str(journal)], environment())
+                    raise UpgradeError('The selected version does not match the bundle.')
+                # Claim final operation lock before releasing the chain guard.
+                with migration_lock(root, identifier):
+                    try:
+                        ensure_idle(root)
+                        finish_staging(journal, python)
+                    except Exception:
+                        _, plan = load_plan(journal)
+                        if plan['state'] == 'staging':
+                            save_state(journal, plan, 'failed')
+                        raise
+                    print('Staged and checked the new runtime. Switching through the isolated migration worker.', flush=True)
+                    # The worker uses the journal copy; clean only private downloads before exec.
+                    shutil.rmtree(destination)
+                    os.execve(str(journal / 'venv/bin/python'), [str(journal / 'venv/bin/python'), str(journal / 'migrate.pyz'), '--prepared', str(journal)], environment())
         return 0
     except (OSError, ValueError, KeyError, subprocess.SubprocessError, UpgradeError) as error:
         # Do not print subprocess/package-manager output: index URLs may carry credentials.

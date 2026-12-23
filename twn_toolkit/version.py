@@ -20,7 +20,7 @@ RELEASE_NOTES = (
                 "Improve Remote Terminal refresh, recovery and session continuity guidance, and preserve Automation drafts while creating reusable prerequisites.",
             )},
             {"title": "Reliability, deployment and compatibility", "items": (
-                "Require Python 3.11 or newer. Existing format-1 installations must first reach v0.27.0, then use the independently verified runtime migration tool to transition safely to format 2; preserve the original runtime for rollback.",
+                "Require Python 3.11 or newer. Existing format-1 installations use the independently verified runtime migration tool, which automatically handles the necessary intermediate stable releases for v0.11.0 and newer; preserve recovery points and the original runtime for rollback.",
                 "Use verified WAL-aware SQLite migration backups and reject corrupt ledgers before mutation. New instance directories use private permissions; existing permissions are not rewritten.",
                 "Keep Automation screens available when interface discovery is denied; capture checks still fail closed. Warn about stalled local distributed-worker progress without interrupting active jobs.",
                 "Renew Agent client certificates on authenticated heartbeats, strengthen lifecycle locking, and distinguish incomplete Agent reports from GUI protocol mismatches.",

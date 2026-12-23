@@ -33,10 +33,11 @@ restore matching code/data/runtime on failure. Users do not need to edit source
 or rename environments. See [automated Python migration](python-upgrade.md).
 
 Format-1 updaters reject format-2 bundles before installation. The tested
-source floor for the v0.28.0 transition is v0.27.0. Older installations must
-first reach the published v0.27.0 using the supported intermediate steps
-above, then run the independent migration tool once to cross that boundary;
-normal app/CLI upgrades then resume.
+direct source floor for the v0.28.0 format-2 transition is v0.27.0. The
+independent migration tool automatically plans and verifies the historical
+bridge releases for updater-enabled installations from v0.11.0 onward.
+Pre-updater installations require the one-time conventional step above.
+Normal app/CLI upgrades then resume after migration.
 Runtime-aware recovery points preserve a reference to the old environment and
 validate its integrity before any rollback. Earlier code/data-only recovery
 points retain their original behavior.

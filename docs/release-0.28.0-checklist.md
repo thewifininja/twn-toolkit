@@ -15,8 +15,10 @@ Exclude the separate experimental Remote Web pilot. Follow
   unreleased-candidate language when preparing the final tag.
 - [x] Python floor 3.11; format-2 bundle/updater transition and standalone
   migration tool preserve the old environment and matched recovery point.
-  Existing format-1 installations must first reach v0.27.0 and then use the
-  standalone migration tool; older direct transitions are rejected explicitly. See
+  Direct format-2 transition remains v0.27.0; the standalone migration tool
+  automates verified bridge hops for updater-enabled installations from
+  v0.11.0, including v0.19.3 for the historical service transition. Earlier
+  installations still require one conventional step. See
   [Python upgrade](python-upgrade.md).
 - [x] New-instance private defaults, validated WAL-aware startup snapshots,
   fail-closed migration metadata, worker progress observation without job
@@ -45,6 +47,24 @@ Exclude the separate experimental Remote Web pilot. Follow
   Python 3.10 to 0.28.0 Python 3.12 upgrade using the corrected archive and
   verified the same restored records and healthy processes. Repeat full suite
   and upgrade/recovery rehearsal on the final security-fixed candidate.
+- [x] Automated bridge planner verifies every asset before changes. Actual
+  published v0.19.3 and v0.27.0 format-1 assets and checksums verified. Real
+  disposable v0.24.0 Python 3.10 → published v0.27.0 → candidate v0.28.0
+  Python 3.12 chain succeeded in a single invocation with verified local
+  bridge assets, healthy processes, two recovery points and retained synthetic
+  accounts, profiles, automation credentials, case result, datastore and 17
+  SQLite databases. 78 focused regression tests passed, including download
+  preflight ordering, legacy active jobs and interrupted hop refusal.
+- [ ] Historical second rollback v0.27.0 → v0.24.0 further acceptance:
+  restored original code/runtime/data, but the v0.24.0 Gunicorn startup had
+  a preexisting SQLite WAL-mode lock race and reported health failure. A
+  controlled stop/check/restart of the disposable old installation restored
+  HTTP 200 and all three processes; 14 databases and synthetic records
+  verified. This is not an automatic end-to-end rollback pass for all older
+  releases. Keep failure stop visible and preserve both recovery points.
+  The v0.28.0 → v0.27.0 normal rollback passed. The special v0.19.1 →
+  v0.19.3 planned route/official asset was verified, but real boot-managed
+  acceptance remains pending.
 - [ ] Verify version is newer than all installed numeric pilot versions and
   stable published versions; do not install this candidate as a numeric beta.
 

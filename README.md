@@ -51,8 +51,9 @@ Shared Save controls and compact MSO switches follow the application's themes.
 
 Use the built-in updater on Mainframe and Agents, then reload open browser pages.
 The v0.28.0 format-2 bundle requires a v0.27.0 source installation or newer.
-Upgrade older versions to the published v0.27.0 first using the documented
-intermediate steps; then use the standalone migration tool.
+The standalone migration tool automatically plans and executes the supported
+intermediate upgrades for v0.11.0 and newer; older installations need one
+conventional step first. See the [migration guide](docs/python-upgrade.md).
 [Proposed release scope and gates](docs/release-0.28.0-checklist.md).
 
 > [!CAUTION]

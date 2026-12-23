@@ -6,19 +6,43 @@ renaming virtual environments. Installing Python 3.11+ alongside the existing
 interpreter is the only OS prerequisite; the tool never replaces system Python,
 runs sudo, or removes the old interpreter.
 
-## Supported source version
+## Automatic upgrade path
 
-The format-2 transition is supported directly from stable v0.27.0 (or a
-compatible newer format-1 installation). If running an earlier version, first
-use the existing supported updater path to reach v0.27.0, including any
-[historical intermediate upgrades](upgrade-recovery.md). Confirm that version
-and take a recovery point before running the new migration tool. Do not attempt
-to feed the format-2 ZIP to an old format-1 updater.
+The directly supported format-2 transition is from stable v0.27.0 (or a
+compatible newer format-1 installation). The standalone tool also handles
+published updater-enabled versions from v0.11.0 automatically: it downloads and
+checks the official v0.27.0 bridge, and uses the existing updater to upgrade
+and retain a verified recovery point before performing the runtime transition.
+Versions v0.19.0 and v0.19.1 additionally step through v0.19.3, using its
+documented service-transition CLI path. It checks every bundle and the final
+release before changing installed code or services. Do not feed the format-2 ZIP
+to an old format-1 updater.
 
-The standalone tool explicitly refuses older source versions before a workspace
-or service change; the supported minimum also appears in the official bundle
-manifest. Historical data migrations remain supported: the intermediate step
-does not erase older state.
+For installations predating v0.11.0, perform the one-time conventional
+upgrade to v0.11.0 in the [historical upgrade guide](upgrade-recovery.md)
+first: there is no recovery-point updater on those versions. The tool
+fails closed rather than overwriting such an installation. The subsequent
+bridge and runtime transition are automatic.
+
+Preview the planned path without downloading or changing anything:
+
+```bash
+python3 twn-runtime-migrate.pyz --root /path/to/twn-toolkit --version X.Y.Z --plan
+```
+
+For example, a v0.19.1 installation will show v0.19.1 → v0.19.3 → v0.27.0 →
+the selected format-2 stable release. A v0.24.0 installation shows only the
+v0.27.0 bridge and the final hop. Confirm the maintenance window and finish live
+jobs and sessions before executing the same command without `--plan`.
+Each completed hop retains its own recovery point; failure stops the plan
+without attempting another hop. Inspect `./twn upgrade-status` and existing
+recovery points before retrying a failed or interrupted intermediate step.
+Historical code may restore its data but still require service-start recovery;
+confirm the restored version and application health before continuing. The
+chain never removes an active upgrade lock or silently ignores a failed service
+check.
+Re-running after a successful hop calculates the remaining path from the
+installed version.
 
 ## Automated migration
 
@@ -48,13 +72,20 @@ The tool:
 
 1. Checks ownership, idle jobs/terminals, the selected interpreter, free space,
    and the upgrade/setup locks. It refuses to steal an active operation's lock.
-2. Downloads the exact stable release's official bundle and checksum, verifies
-   the archive and all file hashes, and checks version/runtime compatibility.
-   Offline use accepts `--bundle /path/release.zip --sha256 PUBLISHED_DIGEST`.
+2. Downloads the official bundle and checksum for **every** required hop, verifies
+   archives and file hashes, then checks version/runtime compatibility. Runs each
+   verified format-1 hop with its existing recovery-point updater; confirms the
+   exact new version, successful status, backup and service health before moving on.
+   Offline use accepts `--bundle /path/release.zip --sha256 PUBLISHED_DIGEST`
+   for the final bundle, together with optional
+   `--bridge-dir /path/official-assets` containing the intermediate ZIPs and
+   corresponding published .sha256 files. Otherwise intermediate releases are
+   located and downloaded automatically.
 3. Creates a private environment at its permanent path under
    `.twn-upgrades/runtime-migrations/`, installs the hash-locked dependencies,
    runs `pip check`, and checks source compilation. The old environment and
-   running services are untouched if this preparation fails.
+   running services at the last successfully verified bridge remain untouched
+   if final runtime preparation fails.
 4. Runs a preserved copy of the migration worker with that staged interpreter,
    confirms idle work again, stops the toolkit, and creates a verified code/data
    recovery point. It records an integrity-checked reference to the old runtime.

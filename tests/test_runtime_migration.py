@@ -89,16 +89,124 @@ def test_staging_failure_keeps_old_code_environment_and_instance(tmp_path, monke
     stop.assert_not_called()
 
 
-def test_older_source_version_requires_intermediate_before_any_mutation(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("source,expected", [
+    ("0.11.0", ["0.27.0", "0.28.0"]),
+    ("0.19.0", ["0.19.3", "0.27.0", "0.28.0"]),
+    ("0.19.1", ["0.19.3", "0.27.0", "0.28.0"]),
+    ("0.19.2", ["0.27.0", "0.28.0"]),
+    ("0.24.0", ["0.27.0", "0.28.0"]),
+    ("0.27.0", ["0.28.0"]),
+])
+def test_upgrade_route(source, expected):
+    assert migration.upgrade_route(source, "0.28.0") == expected
+
+
+def test_pre_updater_source_refuses_before_any_mutation(tmp_path, monkeypatch, capsys):
     root = installed(tmp_path)
-    (root / 'twn_toolkit/version.py').write_text('APP_VERSION = "0.24.0"\n')
+    (root / 'twn_toolkit/version.py').write_text('APP_VERSION = "0.10.2"\n')
     idle = Mock()
-    monkeypatch.setattr(migration, 'ensure_idle', idle)
+    monkeypatch.setattr(migration, 'legacy_idle', idle)
     assert migration.main(['--root', str(root), '--version', '0.28.0', '--yes']) == 1
-    assert 'Upgrade to the published v0.27.0' in capsys.readouterr().err
+    assert 'conventional upgrade to v0.11.0' in capsys.readouterr().err
     idle.assert_not_called()
     assert not (root / '.twn-upgrades').exists()
     assert (root / 'instance/key').read_bytes() == b'original-key'
+
+
+def test_plan_does_not_download_or_modify_older_install(tmp_path, monkeypatch, capsys):
+    root = installed(tmp_path)
+    (root / 'twn_toolkit/version.py').write_text('APP_VERSION = "0.19.0"\n')
+    download = Mock()
+    monkeypatch.setattr(migration, 'download_release', download)
+    assert migration.main(['--root', str(root), '--version', '0.28.0', '--plan']) == 0
+    assert 'v0.19.0 → v0.19.3 → v0.27.0 → v0.28.0' in capsys.readouterr().out
+    download.assert_not_called()
+    assert not (root / '.twn-upgrades').exists()
+    with pytest.raises(UpgradeError, match='requires v0.27.0'):
+        migration.installed_source_version(root)
+
+
+def test_bad_final_asset_prevents_any_intermediate_mutation(tmp_path, monkeypatch, capsys):
+    root = installed(tmp_path)
+    (root / 'twn_toolkit/version.py').write_text('APP_VERSION = "0.24.0"\n')
+    bridge_dir = tmp_path / 'bridges'
+    bridge_dir.mkdir()
+    bridge_source = tmp_path / 'bridge-src'
+    bridge_source.mkdir()
+    (bridge_source / 'README.md').write_text('synthetic bridge')
+    bridge = bridge_dir / 'twn-toolkit-v0.27.0.zip'
+    build_release_bundle(bridge_source, bridge, version='0.27.0')
+    # Reproduce a format-1 published archive without changing payload hashes.
+    import zipfile
+    with zipfile.ZipFile(bridge) as archive:
+        manifest = json.loads(archive.read('manifest.json'))
+        payload = [(info, archive.read(info.filename)) for info in archive.infolist() if info.filename != 'manifest.json']
+    manifest['format'] = 1
+    manifest.pop('minimum_python')
+    with zipfile.ZipFile(bridge, 'w') as archive:
+        archive.writestr('manifest.json', json.dumps(manifest))
+        for info, content in payload:
+            archive.writestr(info, content)
+    (bridge_dir / (bridge.name + '.sha256')).write_text(hashlib.sha256(bridge.read_bytes()).hexdigest())
+    final, _ = make_bundle(tmp_path)
+    execute = Mock()
+    monkeypatch.setattr(migration, 'run_bridge', execute)
+    monkeypatch.setattr(migration, 'choose_python', lambda _: Path(sys.executable))
+    assert migration.main(['--root', str(root), '--version', '0.28.0',
+                           '--bridge-dir', str(bridge_dir), '--bundle', str(final),
+                           '--sha256', '0' * 64, '--yes']) == 1
+    assert 'checksum' in capsys.readouterr().err
+    execute.assert_not_called()
+    assert not (root / '.twn-upgrades').exists()
+
+
+def test_online_chain_downloads_and_validates_every_bundle_before_first_hop(tmp_path, monkeypatch, capsys):
+    root = installed(tmp_path)
+    (root / 'twn_toolkit/version.py').write_text('APP_VERSION = "0.19.1"\n')
+    order = []
+    def download(dest, version):
+        order.append(('download', version))
+        return dest / (version + '.zip'), '1' * 64
+    def validate(bundle, checksum, source, target, *, final=False):
+        order.append(('validate', source, target, final))
+    def stop_first(root, bundle, checksum, source, target):
+        order.append(('execute', source, target))
+        raise UpgradeError('injected bridge refusal')
+    monkeypatch.setattr(migration, 'choose_python', lambda _: Path(sys.executable))
+    monkeypatch.setattr(migration, 'download_release', download)
+    monkeypatch.setattr(migration, 'verify_hop', validate)
+    monkeypatch.setattr(migration, 'run_bridge', stop_first)
+    assert migration.main(['--root', str(root), '--version', '0.28.0', '--yes']) == 1
+    assert order == [
+        ('download','0.19.3'), ('validate','0.19.1','0.19.3',False),
+        ('download','0.27.0'), ('validate','0.19.3','0.27.0',False),
+        ('download','0.28.0'), ('validate','0.27.0','0.28.0',True),
+        ('execute','0.19.1','0.19.3'),
+    ]
+    assert migration.read_installed_version(root) == '0.19.1'
+    assert 'injected bridge refusal' in capsys.readouterr().err
+
+
+def test_legacy_active_jobs_stop_chain(tmp_path):
+    import sqlite3
+    root = installed(tmp_path)
+    with sqlite3.connect(root / 'instance' / 'remote_sessions.sqlite3') as db:
+        db.execute('CREATE TABLE remote_sessions(state TEXT)')
+        db.execute("INSERT INTO remote_sessions VALUES('running')")
+    with pytest.raises(UpgradeError, match='Active jobs or terminals'):
+        migration.legacy_idle(root)
+
+
+def test_failed_intermediate_hop_cannot_continue(tmp_path, monkeypatch):
+    root = installed(tmp_path)
+    (root / 'twn_toolkit/version.py').write_text('APP_VERSION = "0.24.0"\n')
+    fake = tmp_path / 'bridge.zip'
+    fake.write_bytes(b'test')
+    monkeypatch.setattr(migration, 'verify_hop', lambda *args, **kwargs: None)
+    monkeypatch.setattr(migration, 'run', lambda *args, **kwargs: subprocess.CompletedProcess(args, 1, '', ''))
+    with pytest.raises(UpgradeError, match='intermediate updater did not succeed'):
+        migration.run_bridge(root, fake, '', '0.24.0', '0.27.0')
+    assert migration.read_installed_version(root) == '0.24.0'
 
 
 def test_checksum_and_missing_python_fail_before_any_stop(tmp_path, monkeypatch):
