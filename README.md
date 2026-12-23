@@ -50,8 +50,9 @@ and recover retained output on return without increasing ordinary Agent idle pol
 Shared Save controls and compact MSO switches follow the application's themes.
 
 Use the built-in updater on Mainframe and Agents, then reload open browser pages.
-The verified bundle retains the v0.9.0 minimum direct-upgrade boundary; see the
-existing updater exceptions below for older service installations.
+The v0.28.0 format-2 bundle requires a v0.27.0 source installation or newer.
+Upgrade older versions to the published v0.27.0 first using the documented
+intermediate steps; then use the standalone migration tool.
 [Proposed release scope and gates](docs/release-0.28.0-checklist.md).
 
 > [!CAUTION]

@@ -9,7 +9,8 @@ the full field guide and release notes.
 
 Do not install a development checkout in place of a published stable release.
 This version requires Python 3.11+ and bundle format 2. Existing format-1
-installations must use the verified [runtime migration tool](docs/python-upgrade.md)
+installations must first reach the published v0.27.0 (using any documented
+intermediate steps), then use the verified [runtime migration tool](docs/python-upgrade.md)
 from the official release assets once published. Finish jobs and live sessions,
 save drafts, rehearse recovery, and retain the original interpreter and recovery
 point. Upgrade each Mainframe/Agent independently. See the

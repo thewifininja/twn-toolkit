@@ -33,12 +33,16 @@ def _app_version() -> str:
 
 
 def main() -> int:
+    release_bundle = _load_release_bundle_module()
     parser = argparse.ArgumentParser(description="Build a verified toolkit upgrade bundle.")
     parser.add_argument("--output-dir", default="dist")
-    parser.add_argument("--minimum-upgrade-version", default="0.9.0")
+    parser.add_argument("--minimum-upgrade-version", default=release_bundle.MINIMUM_FORMAT2_SOURCE_VERSION)
     parser.add_argument("--expected-version")
     args = parser.parse_args()
-    release_bundle = _load_release_bundle_module()
+    if release_bundle.parse_version(args.minimum_upgrade_version) < release_bundle.parse_version(release_bundle.MINIMUM_FORMAT2_SOURCE_VERSION):
+        raise SystemExit(
+            f"Format-2 release requires a minimum source version of {release_bundle.MINIMUM_FORMAT2_SOURCE_VERSION}."
+        )
     app_version = _app_version()
     if args.expected_version:
         expected = args.expected_version.removeprefix("v")

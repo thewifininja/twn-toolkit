@@ -24,7 +24,8 @@ import uuid
 import zipfile
 
 from .release_bundle import (
-    MAX_BUNDLE_BYTES, RELEASE_MANIFEST, ROOT_DIRECTORIES, ROOT_FILES, UpgradeError, parse_version, validate_release_bundle,
+    MAX_BUNDLE_BYTES, MINIMUM_FORMAT2_SOURCE_VERSION, RELEASE_MANIFEST, ROOT_DIRECTORIES, ROOT_FILES,
+    UpgradeError, parse_version, validate_release_bundle,
 )
 
 TERMINAL = {"succeeded", "rolled_back", "failed"}
@@ -248,6 +249,21 @@ def migration_lock(root: Path, identifier: str, *, recover=False):
                 sync_directory(workspace)
 
 
+def installed_source_version(root: Path) -> str:
+    source = (root / 'twn_toolkit/version.py').read_text()
+    match = re.search(r'^APP_VERSION\s*=\s*["\']([^"\']+)["\']', source, re.M)
+    if not match:
+        raise UpgradeError('The installed version could not be identified.')
+    version = match[1]
+    if parse_version(version) < parse_version(MINIMUM_FORMAT2_SOURCE_VERSION):
+        raise UpgradeError(
+            f'This runtime migration requires v{MINIMUM_FORMAT2_SOURCE_VERSION} or newer. '
+            f'Upgrade to the published v{MINIMUM_FORMAT2_SOURCE_VERSION} using the existing updater '
+            'and documented intermediate steps first. No installed files or services were changed.'
+        )
+    return version
+
+
 def ensure_idle(root: Path) -> None:
     # Reuse the installed release's supported idle check, before any stop or
     # environment switch. Fail closed if the old installation cannot check it.
@@ -291,11 +307,8 @@ def tool_archive(destination: Path) -> None:
 
 def stage(root: Path, bundle: Path, checksum: str, python: Path, identifier: str, *, initialize_only=False) -> Path:
     verify_checksum(bundle, checksum)
-    current = (root / 'twn_toolkit/version.py').read_text()
-    match = re.search(r'^APP_VERSION\s*=\s*["\']([^"\']+)["\']', current, re.M)
-    if not match:
-        raise UpgradeError('The installed version could not be identified.')
-    manifest = validate_release_bundle(bundle, current_version=match[1], check_python=False)
+    current = installed_source_version(root)
+    manifest = validate_release_bundle(bundle, current_version=current, check_python=False)
     if manifest.get('minimum_python') != '3.11':
         raise UpgradeError('This migration tool requires a Python-3.11 release bundle.')
     if python_version(python) < (3, 11):
@@ -308,7 +321,7 @@ def stage(root: Path, bundle: Path, checksum: str, python: Path, identifier: str
     tool_archive(tool)
     saved_bundle = journal / 'release.zip'
     shutil.copy2(bundle, saved_bundle)
-    plan = {'format': 1, 'id': identifier, 'root': str(root), 'from_version': match[1],
+    plan = {'format': 1, 'id': identifier, 'root': str(root), 'from_version': current,
             'version': manifest['version'], 'state': 'staging', 'pid': os.getpid(),
             'bundle_sha256': checksum.lower(), 'tool_sha256': hashlib.sha256(tool.read_bytes()).hexdigest(),
             'backup': '', 'service_reload': False}
@@ -548,6 +561,7 @@ def main(argv=None) -> int:
         args.version = args.version.removeprefix('v')
         parse_version(args.version)
         check_root(root)
+        installed_source_version(root)
         python = choose_python(args.python)
         ensure_idle(root)
         if not args.yes:

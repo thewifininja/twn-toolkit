@@ -89,6 +89,18 @@ def test_staging_failure_keeps_old_code_environment_and_instance(tmp_path, monke
     stop.assert_not_called()
 
 
+def test_older_source_version_requires_intermediate_before_any_mutation(tmp_path, monkeypatch, capsys):
+    root = installed(tmp_path)
+    (root / 'twn_toolkit/version.py').write_text('APP_VERSION = "0.24.0"\n')
+    idle = Mock()
+    monkeypatch.setattr(migration, 'ensure_idle', idle)
+    assert migration.main(['--root', str(root), '--version', '0.28.0', '--yes']) == 1
+    assert 'Upgrade to the published v0.27.0' in capsys.readouterr().err
+    idle.assert_not_called()
+    assert not (root / '.twn-upgrades').exists()
+    assert (root / 'instance/key').read_bytes() == b'original-key'
+
+
 def test_checksum_and_missing_python_fail_before_any_stop(tmp_path, monkeypatch):
     root = installed(tmp_path)
     bundle, _ = make_bundle(tmp_path)

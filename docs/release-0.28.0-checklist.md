@@ -15,8 +15,8 @@ Exclude the separate experimental Remote Web pilot. Follow
   unreleased-candidate language when preparing the final tag.
 - [x] Python floor 3.11; format-2 bundle/updater transition and standalone
   migration tool preserve the old environment and matched recovery point.
-  Existing format-1 installations require the standalone migration tool rather
-  than assuming the old updater can ingest the new format. See
+  Existing format-1 installations must first reach v0.27.0 and then use the
+  standalone migration tool; older direct transitions are rejected explicitly. See
   [Python upgrade](python-upgrade.md).
 - [x] New-instance private defaults, validated WAL-aware startup snapshots,
   fail-closed migration metadata, worker progress observation without job
@@ -32,6 +32,19 @@ Exclude the separate experimental Remote Web pilot. Follow
   Update explicit pin and regenerate both hash locks and provenance with pinned
   uv. Require dependency audits to pass; no new ignore entry or pre-release
   substitution. The affected ImageMath operation is not invoked by Toolkit.
+- [x] Real disposable 0.27.0 Python 3.10.18 → 0.28.0 Python 3.12.3 migration
+  with historical v0.9.1 fixture data, real hash-verified package install,
+  live loopback web/scheduler/supervisor, and ordinary CLI rollback.
+  Re-authenticated and verified encrypted profile/automation credentials,
+  retained case note and diagnostic evidence, datastore file, and SQLite
+  integrity for 17 databases after upgrade and rollback. Old runtime restored.
+  Plex live checkout unchanged. Confirmed the older idle-check helper is absent
+  below v0.25.0; conservatively declare the tested v0.27.0 direct source floor.
+  The corrected format-2 v0.27.0 minimum manifest and source-preflight guard
+  passed 69 focused migration/upgrade/version tests. Re-ran the actual 0.27.0
+  Python 3.10 to 0.28.0 Python 3.12 upgrade using the corrected archive and
+  verified the same restored records and healthy processes. Repeat full suite
+  and upgrade/recovery rehearsal on the final security-fixed candidate.
 - [ ] Verify version is newer than all installed numeric pilot versions and
   stable published versions; do not install this candidate as a numeric beta.
 

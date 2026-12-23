@@ -32,8 +32,11 @@ can stage dependencies, preserve the old runtime, apply the source update, and
 restore matching code/data/runtime on failure. Users do not need to edit source
 or rename environments. See [automated Python migration](python-upgrade.md).
 
-Format-1 updaters reject format-2 bundles before installation. Run the independent
-migration tool once to cross that boundary; normal app/CLI upgrades then resume.
+Format-1 updaters reject format-2 bundles before installation. The tested
+source floor for the v0.28.0 transition is v0.27.0. Older installations must
+first reach the published v0.27.0 using the supported intermediate steps
+above, then run the independent migration tool once to cross that boundary;
+normal app/CLI upgrades then resume.
 Runtime-aware recovery points preserve a reference to the old environment and
 validate its integrity before any rollback. Earlier code/data-only recovery
 points retain their original behavior.

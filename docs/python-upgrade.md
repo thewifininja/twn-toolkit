@@ -6,6 +6,20 @@ renaming virtual environments. Installing Python 3.11+ alongside the existing
 interpreter is the only OS prerequisite; the tool never replaces system Python,
 runs sudo, or removes the old interpreter.
 
+## Supported source version
+
+The format-2 transition is supported directly from stable v0.27.0 (or a
+compatible newer format-1 installation). If running an earlier version, first
+use the existing supported updater path to reach v0.27.0, including any
+[historical intermediate upgrades](upgrade-recovery.md). Confirm that version
+and take a recovery point before running the new migration tool. Do not attempt
+to feed the format-2 ZIP to an old format-1 updater.
+
+The standalone tool explicitly refuses older source versions before a workspace
+or service change; the supported minimum also appears in the official bundle
+manifest. Historical data migrations remain supported: the intermediate step
+does not erase older state.
+
 ## Automated migration
 
 Use a maintenance window and finish all jobs and terminal sessions on this host.
